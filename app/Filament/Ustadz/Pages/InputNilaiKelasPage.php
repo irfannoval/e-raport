@@ -25,11 +25,20 @@ class InputNilaiKelasPage extends Page
 {
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedPencilSquare;
 
-    protected static ?string $navigationLabel = 'Input Nilai & Finalisasi';
+    protected static ?string $navigationLabel = 'Rapor & Finalisasi (Wali Kelas)';
 
-    protected static ?string $title = 'Input Nilai, Tahfidz, Kehadiran & Finalisasi';
+    protected static ?string $title = 'Rapor Santri, Tahfidz, Kehadiran & Finalisasi';
+
+    protected static ?int $navigationSort = 2;
 
     protected string $view = 'filament.ustadz.pages.input-nilai-kelas-page';
+
+    public static function canAccess(): bool
+    {
+        $ustadz = Auth::user()?->ustadz;
+
+        return $ustadz !== null && $ustadz->kelasWali()->exists();
+    }
 
     public ?int $kelasId = null;
 
@@ -57,8 +66,7 @@ class InputNilaiKelasPage extends Page
 
     public function mount(): void
     {
-        $periodeAktif = Periode::aktif();
-        $this->periodeId = $periodeAktif?->id;
+        $this->periodeId = Periode::aktif()?->id ?? $this->periodeList->first()?->id;
 
         $firstKelas = $this->kelasList->first();
         if ($firstKelas) {

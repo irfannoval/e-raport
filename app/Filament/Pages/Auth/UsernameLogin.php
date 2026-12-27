@@ -6,6 +6,7 @@ use Filament\Auth\Pages\Login;
 use Filament\Forms\Components\TextInput;
 use Filament\Schemas\Components\Component;
 use Filament\Schemas\Schema;
+use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Validation\ValidationException;
 use SensitiveParameter;
 
@@ -42,6 +43,11 @@ class UsernameLogin extends Login
             'password' => $data['password'],
             'is_active' => true,
         ];
+    }
+
+    protected function isUserAllowedToAccessPanel(Authenticatable $user): bool
+    {
+        return (bool) ($user->is_active ?? false);
     }
 
     protected function throwFailureValidationException(): never

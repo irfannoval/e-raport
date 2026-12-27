@@ -39,6 +39,11 @@ class Komponen extends Model
         return $this->hasMany(Nilai::class);
     }
 
+    public function pengajarMapel(): HasMany
+    {
+        return $this->hasMany(PengajarMapel::class);
+    }
+
     public function scopeUntukTingkat($query, string $tingkat)
     {
         return $query->where('is_aktif', true)

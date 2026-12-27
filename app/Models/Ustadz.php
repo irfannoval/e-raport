@@ -31,4 +31,9 @@ class Ustadz extends Model
     {
         return $this->hasMany(UjianTahfidz::class, 'penguji_id');
     }
+
+    public function pengajarMapel(): HasMany
+    {
+        return $this->hasMany(PengajarMapel::class);
+    }
 }

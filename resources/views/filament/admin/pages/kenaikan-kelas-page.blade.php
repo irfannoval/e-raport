@@ -1,43 +1,47 @@
 <x-filament-panels::page>
-    <div class="space-y-6">
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 bg-white dark:bg-gray-900 p-4 rounded-xl border border-gray-200 dark:border-gray-700">
-            <div>
-                <label class="block text-sm font-medium mb-1">Kelas Asal</label>
-                <select wire:model.live="kelasAsalId" class="w-full rounded-lg border-gray-300 dark:border-gray-700 dark:bg-gray-800">
-                    <option value="">-- Pilih Kelas Asal --</option>
-                    @foreach($this->kelasList as $kelas)
-                        <option value="{{ $kelas->id }}">{{ $kelas->tahunAjaran->nama }} · {{ $kelas->nama }} (Tingkat {{ $kelas->tingkat }})</option>
-                    @endforeach
-                </select>
-            </div>
-            <div>
-                <label class="block text-sm font-medium mb-1">Kelas Tujuan (Default untuk Naik/Tinggal)</label>
-                <select wire:model="kelasTujuanId" class="w-full rounded-lg border-gray-300 dark:border-gray-700 dark:bg-gray-800">
-                    <option value="">-- Pilih Kelas Tujuan --</option>
-                    @foreach($this->kelasList as $kelas)
-                        <option value="{{ $kelas->id }}">{{ $kelas->tahunAjaran->nama }} · {{ $kelas->nama }} (Tingkat {{ $kelas->tingkat }})</option>
-                    @endforeach
-                </select>
+    <div class="er-stack">
+        <div class="er-card">
+            <div class="er-grid-2">
+                <div class="er-field">
+                    <label for="kelasAsalId">Kelas Asal</label>
+                    <select id="kelasAsalId" wire:model.live="kelasAsalId" class="er-select">
+                        <option value="">-- Pilih Kelas Asal --</option>
+                        @foreach($this->kelasList as $kelas)
+                            <option value="{{ $kelas->id }}">{{ $kelas->tahunAjaran->nama }} · {{ $kelas->nama }} (Tingkat {{ $kelas->tingkat }})</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div class="er-field">
+                    <label for="kelasTujuanId">Kelas Tujuan (Default untuk Naik/Tinggal)</label>
+                    <select id="kelasTujuanId" wire:model="kelasTujuanId" class="er-select">
+                        <option value="">-- Pilih Kelas Tujuan --</option>
+                        @foreach($this->kelasList as $kelas)
+                            <option value="{{ $kelas->id }}">{{ $kelas->tahunAjaran->nama }} · {{ $kelas->nama }} (Tingkat {{ $kelas->tingkat }})</option>
+                        @endforeach
+                    </select>
+                </div>
             </div>
         </div>
 
         @if(count($rows) > 0)
-            <div class="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 overflow-x-auto">
-                <table class="w-full text-sm">
-                    <thead class="bg-gray-50 dark:bg-gray-800 text-left">
+            <div class="er-table-wrap">
+                <table class="er-table">
+                    <thead>
                         <tr>
-                            <th class="px-4 py-3">No. Induk</th>
-                            <th class="px-4 py-3">Nama Santri</th>
-                            <th class="px-4 py-3">Keputusan</th>
+                            <th style="width: 3.5rem;">#</th>
+                            <th>No. Induk</th>
+                            <th>Nama Santri</th>
+                            <th style="width: 14rem;">Keputusan</th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-gray-200 dark:divide-gray-700">
+                    <tbody>
                         @foreach($rows as $i => $row)
                             <tr>
-                                <td class="px-4 py-2">{{ $row['no_induk'] }}</td>
-                                <td class="px-4 py-2 font-medium">{{ $row['nama'] }}</td>
-                                <td class="px-4 py-2">
-                                    <select wire:model="rows.{{ $i }}.keputusan" class="rounded-lg border-gray-300 dark:border-gray-700 dark:bg-gray-800 text-sm">
+                                <td class="er-text-muted">{{ $i + 1 }}</td>
+                                <td class="er-mono">{{ $row['no_induk'] }}</td>
+                                <td><strong>{{ $row['nama'] }}</strong></td>
+                                <td>
+                                    <select wire:model="rows.{{ $i }}.keputusan" class="er-select">
                                         <option value="naik">Naik Kelas</option>
                                         <option value="tinggal">Tinggal Kelas</option>
                                         <option value="lulus">Lulus</option>
@@ -54,6 +58,10 @@
                 <x-filament::button wire:click="proses" wire:confirm="Proses keputusan kenaikan kelas untuk seluruh santri ini?" icon="heroicon-o-check-circle">
                     Proses Kenaikan Kelas
                 </x-filament::button>
+            </div>
+        @else
+            <div class="er-empty">
+                Pilih <strong>Kelas Asal</strong> di atas untuk menampilkan daftar santri yang akan diproses kenaikan kelasnya.
             </div>
         @endif
     </div>

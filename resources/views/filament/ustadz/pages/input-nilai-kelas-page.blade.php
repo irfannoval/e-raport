@@ -1,47 +1,57 @@
 <x-filament-panels::page>
-    <div class="space-y-6">
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 bg-white dark:bg-gray-900 p-4 rounded-xl border border-gray-200 dark:border-gray-700">
-            <div>
-                <label class="block text-sm font-medium mb-1">Kelas</label>
-                <select wire:model.live="kelasId" class="w-full rounded-lg border-gray-300 dark:border-gray-700 dark:bg-gray-800">
-                    <option value="">-- Pilih Kelas --</option>
-                    @foreach($this->kelasList as $kelas)
-                        <option value="{{ $kelas->id }}">{{ $kelas->tahunAjaran->nama }} · {{ $kelas->nama }}</option>
-                    @endforeach
-                </select>
-            </div>
-            <div>
-                <label class="block text-sm font-medium mb-1">Periode / Semester</label>
-                <select wire:model.live="periodeId" class="w-full rounded-lg border-gray-300 dark:border-gray-700 dark:bg-gray-800">
-                    @foreach($this->periodeList as $periode)
-                        <option value="{{ $periode->id }}">{{ $periode->tahunAjaran->nama }} · {{ $periode->nama }} {{ $periode->is_aktif ? '(Aktif)' : '' }}</option>
-                    @endforeach
-                </select>
-            </div>
-            <div>
-                <label class="block text-sm font-medium mb-1">Santri</label>
-                <select wire:model.live="anggotaId" class="w-full rounded-lg border-gray-300 dark:border-gray-700 dark:bg-gray-800">
-                    @foreach($this->anggotaList as $anggota)
-                        <option value="{{ $anggota->id }}">{{ $anggota->santri->no_induk }} · {{ $anggota->santri->nama }}</option>
-                    @endforeach
-                </select>
+    <div class="er-stack">
+        <div class="er-card">
+            <div class="er-grid-3">
+                <div class="er-field">
+                    <label for="kelasId">Kelas</label>
+                    <select id="kelasId" wire:model.live="kelasId" class="er-select">
+                        <option value="">-- Pilih Kelas --</option>
+                        @foreach($this->kelasList as $kelas)
+                            <option value="{{ $kelas->id }}">{{ $kelas->tahunAjaran->nama }} · {{ $kelas->nama }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div class="er-field">
+                    <label for="periodeId">Periode / Semester</label>
+                    <select id="periodeId" wire:model.live="periodeId" class="er-select">
+                        @foreach($this->periodeList as $periode)
+                            <option value="{{ $periode->id }}">{{ $periode->tahunAjaran->nama }} · {{ $periode->nama }} {{ $periode->is_aktif ? '(Aktif)' : '' }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div class="er-field">
+                    <label for="anggotaId">Santri</label>
+                    <select id="anggotaId" wire:model.live="anggotaId" class="er-select">
+                        @foreach($this->anggotaList as $anggota)
+                            <option value="{{ $anggota->id }}">{{ $anggota->santri->no_induk }} · {{ $anggota->santri->nama }}</option>
+                        @endforeach
+                    </select>
+                </div>
             </div>
         </div>
 
         @if($anggotaId && $periodeId)
-            <div class="flex flex-wrap items-center justify-between gap-3 bg-white dark:bg-gray-900 p-4 rounded-xl border border-gray-200 dark:border-gray-700">
-                <div class="flex items-center gap-3 text-sm">
-                    <span class="px-2.5 py-1 rounded-full font-semibold {{ $isFinal ? 'bg-green-100 text-green-800' : 'bg-amber-100 text-amber-800' }}">
+            <div class="er-card er-toolbar">
+                <div class="er-toolbar-group">
+                    <span class="er-badge {{ $isFinal ? 'er-badge-success' : 'er-badge-warning' }}">
                         Status: {{ $isFinal ? 'FINAL (Terkunci)' : 'DRAF' }}
                     </span>
-                    <span class="text-gray-600 dark:text-gray-300">
+                    <span class="er-text-muted">
                         Kelengkapan: <strong>{{ $kelengkapan['terisi'] }}/{{ $kelengkapan['total'] }}</strong> ({{ $kelengkapan['persen'] }}%)
                     </span>
+                    <span class="er-progress">
+                        <span class="er-progress-bar" style="width: {{ $kelengkapan['persen'] }}%;"></span>
+                    </span>
                 </div>
-                <div class="flex flex-wrap gap-2">
-                    <a href="{{ route('pdf.rapor.anggota', $anggotaId) }}" target="_blank" class="inline-flex items-center px-3 py-1.5 rounded-lg bg-sky-600 text-white text-sm font-medium hover:bg-sky-700">
-                        Cetak PDF Rapor
+                <div class="er-toolbar-group">
+                    <a href="{{ route('pdf.rapor.anggota', $anggotaId) }}" target="_blank" class="er-btn-link">
+                        Cetak PDF Santri
                     </a>
+                    @if($kelasId)
+                        <a href="{{ route('pdf.rapor.kelas', $kelasId) }}" target="_blank" class="er-btn-link er-btn-link-primary">
+                            Cetak PDF Satu Kelas
+                        </a>
+                    @endif
                     @if(!$isFinal)
                         <x-filament::button wire:click="finalisasiKelas" color="warning" wire:confirm="Finalisasi seluruh rapor di kelas ini? Setelah Final, hanya Admin yang dapat membuka kunci." icon="heroicon-o-lock-closed">
                             Finalisasi Satu Kelas
@@ -50,20 +60,20 @@
                 </div>
             </div>
 
-            <form wire:submit="save" class="space-y-6">
-                <div class="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 overflow-x-auto">
-                    <table class="w-full text-sm">
-                        <thead class="bg-gray-50 dark:bg-gray-800 text-left">
+            <form wire:submit="save" class="er-stack">
+                <div class="er-table-wrap">
+                    <table class="er-table">
+                        <thead>
                             <tr>
-                                <th class="px-4 py-3">#</th>
-                                <th class="px-4 py-3">Mata Pelajaran / Komponen</th>
-                                <th class="px-4 py-3">Arab</th>
-                                <th class="px-4 py-3">KKM</th>
-                                <th class="px-4 py-3">Nilai Harian (1–10)</th>
-                                <th class="px-4 py-3">Nilai Ujian (1–10)</th>
+                                <th style="width: 3rem;">#</th>
+                                <th>Mata Pelajaran / Komponen</th>
+                                <th style="text-align: right;">Arab</th>
+                                <th style="width: 5rem; text-align: center;">KKM</th>
+                                <th style="width: 9rem; text-align: center;">Nilai Harian</th>
+                                <th style="width: 9rem; text-align: center;">Nilai Ujian</th>
                             </tr>
                         </thead>
-                        <tbody class="divide-y divide-gray-200 dark:divide-gray-700">
+                        <tbody>
                             @foreach($this->komponenList as $idx => $komponen)
                                 @php
                                     $isAngka = $komponen->kelompokNilai?->jenis_isian === \App\Enums\JenisIsian::Angka;
@@ -74,26 +84,26 @@
                                     $belowU = $kkm !== null && $u !== null && $u !== '' && (float) $u < $kkm;
                                 @endphp
                                 <tr>
-                                    <td class="px-4 py-2">{{ $idx + 1 }}</td>
-                                    <td class="px-4 py-2 font-medium">{{ $komponen->nama }}</td>
-                                    <td class="px-4 py-2 text-right font-serif" dir="rtl">{{ $komponen->nama_arab }}</td>
-                                    <td class="px-4 py-2">{{ $kkm ?? '-' }}</td>
+                                    <td class="er-text-muted">{{ $idx + 1 }}</td>
+                                    <td><strong>{{ $komponen->nama }}</strong></td>
+                                    <td class="er-arab">{{ $komponen->nama_arab }}</td>
+                                    <td style="text-align: center;" class="er-text-muted">{{ $kkm ?? '-' }}</td>
                                     @if($isAngka)
-                                        <td class="px-4 py-2">
+                                        <td style="text-align: center;">
                                             <input type="number" step="0.1" min="1" max="10"
                                                 wire:model.defer="nilaiInputs.{{ $komponen->id }}.nilai_harian"
                                                 @disabled($isFinal)
-                                                class="w-24 rounded-lg border {{ $belowH ? 'border-red-500 text-red-600 bg-red-50' : 'border-gray-300 dark:border-gray-700' }} dark:bg-gray-800" />
+                                                class="er-input er-input-score {{ $belowH ? 'er-input-low' : '' }}" />
                                         </td>
-                                        <td class="px-4 py-2">
+                                        <td style="text-align: center;">
                                             <input type="number" step="0.1" min="1" max="10"
                                                 wire:model.defer="nilaiInputs.{{ $komponen->id }}.nilai_ujian"
                                                 @disabled($isFinal)
-                                                class="w-24 rounded-lg border {{ $belowU ? 'border-red-500 text-red-600 bg-red-50' : 'border-gray-300 dark:border-gray-700' }} dark:bg-gray-800" />
+                                                class="er-input er-input-score {{ $belowU ? 'er-input-low' : '' }}" />
                                         </td>
                                     @else
-                                        <td colspan="2" class="px-4 py-2">
-                                            <select wire:model.defer="nilaiInputs.{{ $komponen->id }}.huruf" @disabled($isFinal) class="rounded-lg border-gray-300 dark:border-gray-700 dark:bg-gray-800">
+                                        <td colspan="2">
+                                            <select wire:model.defer="nilaiInputs.{{ $komponen->id }}.huruf" @disabled($isFinal) class="er-select">
                                                 <option value="">-- Pilih --</option>
                                                 @if($komponen->kelompokNilai?->jenis_isian === \App\Enums\JenisIsian::LulusBelum)
                                                     <option value="Lulus">Lulus</option>
@@ -113,60 +123,64 @@
                     </table>
                 </div>
 
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <div class="bg-white dark:bg-gray-900 p-4 rounded-xl border border-gray-200 dark:border-gray-700 space-y-3">
-                        <h3 class="font-semibold">Capaian Tahfidz</h3>
-                        <div class="grid grid-cols-3 gap-3 text-sm">
-                            <div>
-                                <label class="block mb-1">Juz Awal</label>
-                                <input type="number" step="0.1" wire:model.defer="tahfidz.juz_awal" @disabled($isFinal) class="w-full rounded-lg border-gray-300 dark:border-gray-700 dark:bg-gray-800" />
+                <div class="er-grid-2">
+                    <div class="er-card er-stack">
+                        <div class="er-card-header" style="margin-bottom: 0;">
+                            <h3 class="er-card-title">Capaian Tahfidz</h3>
+                        </div>
+                        <div class="er-grid-3">
+                            <div class="er-field">
+                                <label>Juz Awal</label>
+                                <input type="number" step="0.1" wire:model.defer="tahfidz.juz_awal" @disabled($isFinal) class="er-input" />
                             </div>
-                            <div>
-                                <label class="block mb-1">Surat Awal</label>
-                                <input type="text" wire:model.defer="tahfidz.surat_awal" @disabled($isFinal) class="w-full rounded-lg border-gray-300 dark:border-gray-700 dark:bg-gray-800" />
+                            <div class="er-field">
+                                <label>Surat Awal</label>
+                                <input type="text" wire:model.defer="tahfidz.surat_awal" @disabled($isFinal) class="er-input" />
                             </div>
-                            <div>
-                                <label class="block mb-1">Ayat Awal</label>
-                                <input type="number" wire:model.defer="tahfidz.ayat_awal" @disabled($isFinal) class="w-full rounded-lg border-gray-300 dark:border-gray-700 dark:bg-gray-800" />
+                            <div class="er-field">
+                                <label>Ayat Awal</label>
+                                <input type="number" wire:model.defer="tahfidz.ayat_awal" @disabled($isFinal) class="er-input" />
                             </div>
-                            <div>
-                                <label class="block mb-1">Jumlah Hafalan (Juz)</label>
-                                <input type="number" step="0.1" wire:model.defer="tahfidz.jumlah_hafalan" @disabled($isFinal) class="w-full rounded-lg border-gray-300 dark:border-gray-700 dark:bg-gray-800" />
+                            <div class="er-field">
+                                <label>Jumlah (Juz)</label>
+                                <input type="number" step="0.1" wire:model.defer="tahfidz.jumlah_hafalan" @disabled($isFinal) class="er-input" />
                             </div>
-                            <div>
-                                <label class="block mb-1">Surat Akhir</label>
-                                <input type="text" wire:model.defer="tahfidz.surat_akhir" @disabled($isFinal) class="w-full rounded-lg border-gray-300 dark:border-gray-700 dark:bg-gray-800" />
+                            <div class="er-field">
+                                <label>Surat Akhir</label>
+                                <input type="text" wire:model.defer="tahfidz.surat_akhir" @disabled($isFinal) class="er-input" />
                             </div>
-                            <div>
-                                <label class="block mb-1">Ayat Akhir</label>
-                                <input type="number" wire:model.defer="tahfidz.ayat_akhir" @disabled($isFinal) class="w-full rounded-lg border-gray-300 dark:border-gray-700 dark:bg-gray-800" />
+                            <div class="er-field">
+                                <label>Ayat Akhir</label>
+                                <input type="number" wire:model.defer="tahfidz.ayat_akhir" @disabled($isFinal) class="er-input" />
                             </div>
                         </div>
                     </div>
 
-                    <div class="bg-white dark:bg-gray-900 p-4 rounded-xl border border-gray-200 dark:border-gray-700 space-y-3">
-                        <h3 class="font-semibold">Ketidakhadiran & Catatan Wali Kelas</h3>
-                        <div class="grid grid-cols-3 gap-3 text-sm">
-                            <div>
-                                <label class="block mb-1">Sakit</label>
-                                <input type="number" min="0" wire:model.defer="kehadiran.sakit" @disabled($isFinal) class="w-full rounded-lg border-gray-300 dark:border-gray-700 dark:bg-gray-800" />
+                    <div class="er-card er-stack">
+                        <div class="er-card-header" style="margin-bottom: 0;">
+                            <h3 class="er-card-title">Ketidakhadiran &amp; Catatan Wali Kelas</h3>
+                        </div>
+                        <div class="er-grid-3">
+                            <div class="er-field">
+                                <label>Sakit</label>
+                                <input type="number" min="0" wire:model.defer="kehadiran.sakit" @disabled($isFinal) class="er-input" />
                             </div>
-                            <div>
-                                <label class="block mb-1">Izin</label>
-                                <input type="number" min="0" wire:model.defer="kehadiran.izin" @disabled($isFinal) class="w-full rounded-lg border-gray-300 dark:border-gray-700 dark:bg-gray-800" />
+                            <div class="er-field">
+                                <label>Izin</label>
+                                <input type="number" min="0" wire:model.defer="kehadiran.izin" @disabled($isFinal) class="er-input" />
                             </div>
-                            <div>
-                                <label class="block mb-1">Alpa / Tanpa Izin</label>
-                                <input type="number" min="0" wire:model.defer="kehadiran.alpa" @disabled($isFinal) class="w-full rounded-lg border-gray-300 dark:border-gray-700 dark:bg-gray-800" />
+                            <div class="er-field">
+                                <label>Alpa / Tanpa Izin</label>
+                                <input type="number" min="0" wire:model.defer="kehadiran.alpa" @disabled($isFinal) class="er-input" />
                             </div>
                         </div>
-                        <div>
-                            <label class="block text-sm mb-1">Catatan</label>
-                            <textarea rows="3" wire:model.defer="kehadiran.catatan" @disabled($isFinal) class="w-full rounded-lg border-gray-300 dark:border-gray-700 dark:bg-gray-800 text-sm"></textarea>
+                        <div class="er-field">
+                            <label>Catatan Wali Kelas</label>
+                            <textarea rows="3" wire:model.defer="kehadiran.catatan" @disabled($isFinal) class="er-textarea"></textarea>
                             @if(!$isFinal && $this->bankKalimat->isNotEmpty())
-                                <div class="flex flex-wrap gap-1.5 mt-2">
+                                <div class="er-chip-list">
                                     @foreach($this->bankKalimat as $bk)
-                                        <button type="button" wire:click="applyBankKalimat({{ \Illuminate\Support\Js::from($bk->kalimat) }})" class="text-xs px-2 py-1 rounded bg-gray-100 dark:bg-gray-800 hover:bg-primary-100">
+                                        <button type="button" wire:click="applyBankKalimat({{ \Illuminate\Support\Js::from($bk->kalimat) }})" class="er-chip">
                                             + {{ $bk->kategori->label() }}
                                         </button>
                                     @endforeach
@@ -179,13 +193,13 @@
                 @if(!$isFinal)
                     <div>
                         <x-filament::button type="submit" icon="heroicon-o-check">
-                            Simpan Nilai & Catatan
+                            Simpan Nilai &amp; Catatan
                         </x-filament::button>
                     </div>
                 @endif
             </form>
         @else
-            <div class="bg-white dark:bg-gray-900 p-8 rounded-xl border border-gray-200 dark:border-gray-700 text-center text-gray-500">
+            <div class="er-empty">
                 Belum ada kelas / santri yang diampu atau periode aktif belum tersedia.
             </div>
         @endif

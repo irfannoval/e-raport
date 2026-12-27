@@ -11,7 +11,9 @@ use Filament\Pages\Dashboard;
 use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\Support\Colors\Color;
+use Filament\View\PanelsRenderHook;
 use Filament\Widgets\AccountWidget;
+use Illuminate\Support\HtmlString;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
@@ -31,6 +33,10 @@ class UstadzPanelProvider extends PanelProvider
             ->colors([
                 'primary' => Color::Teal,
             ])
+            ->renderHook(
+                PanelsRenderHook::HEAD_END,
+                fn (): HtmlString => new HtmlString('<link rel="stylesheet" href="' . asset('css/erapor-custom.css') . '?v=1">'),
+            )
             ->discoverResources(in: app_path('Filament/Ustadz/Resources'), for: 'App\\Filament\\Ustadz\\Resources')
             ->discoverPages(in: app_path('Filament/Ustadz/Pages'), for: 'App\\Filament\\Ustadz\\Pages')
             ->pages([

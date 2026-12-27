@@ -31,4 +31,9 @@ class Kelas extends Model
     {
         return $this->hasMany(AnggotaKelas::class);
     }
+
+    public function pengajarMapel(): HasMany
+    {
+        return $this->hasMany(PengajarMapel::class);
+    }
 }

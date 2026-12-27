@@ -4,6 +4,7 @@ namespace App\Filament\Admin\Resources;
 
 use App\Filament\Admin\Resources\KelasResource\Pages;
 use App\Filament\Admin\Resources\KelasResource\RelationManagers\AnggotaKelasRelationManager;
+use App\Filament\Admin\Resources\KelasResource\RelationManagers\PengajarMapelRelationManager;
 use App\Models\Kelas;
 use BackedEnum;
 use Filament\Actions\Action;
@@ -74,7 +75,10 @@ class KelasResource extends Resource
 
     public static function getRelations(): array
     {
-        return [AnggotaKelasRelationManager::class];
+        return [
+            AnggotaKelasRelationManager::class,
+            PengajarMapelRelationManager::class,
+        ];
     }
 
     public static function getPages(): array
