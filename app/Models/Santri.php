@@ -50,4 +50,38 @@ class Santri extends Model
     {
         return $this->hasOne(Syahadah::class);
     }
+
+    public function anggotaKelasTerbaru(): ?AnggotaKelas
+    {
+        $periodeAktif = Periode::aktif();
+
+        if ($this->relationLoaded('anggotaKelas')) {
+            $list = $this->anggotaKelas;
+            if ($periodeAktif) {
+                $match = $list->first(fn ($ak) => $ak->kelas?->tahun_ajaran_id === $periodeAktif->tahun_ajaran_id);
+                if ($match) {
+                    return $match;
+                }
+            }
+
+            return $list->sortByDesc('id')->first();
+        }
+
+        $query = $this->anggotaKelas()->with('kelas.tahunAjaran');
+        if ($periodeAktif) {
+            $match = (clone $query)
+                ->whereHas('kelas', fn ($q) => $q->where('tahun_ajaran_id', $periodeAktif->tahun_ajaran_id))
+                ->first();
+            if ($match) {
+                return $match;
+            }
+        }
+
+        return $query->orderByDesc('id')->first();
+    }
+
+    public function namaKelasSekarang(): ?string
+    {
+        return $this->anggotaKelasTerbaru()?->kelas?->nama;
+    }
 }

@@ -37,7 +37,7 @@ class InputNilaiKelasPage extends Page
     {
         $ustadz = Auth::user()?->ustadz;
 
-        return $ustadz !== null && $ustadz->kelasWali()->exists();
+        return $ustadz !== null && $ustadz->canAccessWaliKelasFeatures();
     }
 
     public ?int $kelasId = null;

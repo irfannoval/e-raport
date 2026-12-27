@@ -4,11 +4,13 @@ namespace App\Filament\Admin\Resources;
 
 use App\Enums\UserRole;
 use App\Filament\Admin\Resources\UstadzResource\Pages;
+use App\Filament\Admin\Resources\UstadzResource\RelationManagers\PengajarMapelRelationManager;
 use App\Models\User;
 use App\Models\Ustadz;
 use BackedEnum;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
+use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Resources\Resource;
@@ -39,7 +41,16 @@ class UstadzResource extends Resource
         return $schema->components([
             Section::make('Data Ustadz')->schema([
                 TextInput::make('nama')->label('Nama Lengkap')->required(),
-                TextInput::make('jabatan')->label('Jabatan')->placeholder('Wali Kelas / Pengajar'),
+                Select::make('jabatan')
+                    ->label('Peran / Jabatan')
+                    ->options([
+                        'Pengajar Mapel' => 'Pengajar Mapel',
+                        'Wali Kelas' => 'Wali Kelas',
+                        'Wali Kelas & Pengajar' => 'Wali Kelas & Pengajar',
+                    ])
+                    ->default('Pengajar Mapel')
+                    ->required()
+                    ->helperText('Tetapkan kelas wali di menu Kelas, dan atur mapel yang diampu pada tab di bawah setelah disimpan.'),
                 TextInput::make('no_hp')->label('No. HP')->tel()->maxLength(20),
             ])->columns(2),
             Section::make('Akun Login')->schema([
@@ -65,7 +76,18 @@ class UstadzResource extends Resource
         return $table
             ->columns([
                 TextColumn::make('nama')->label('Nama')->searchable()->sortable(),
-                TextColumn::make('jabatan')->label('Jabatan')->placeholder('-'),
+                TextColumn::make('jabatan')
+                    ->label('Jabatan')
+                    ->badge()
+                    ->color(fn ($state) => match ($state) {
+                        'Wali Kelas' => 'success',
+                        'Wali Kelas & Pengajar' => 'info',
+                        'Pengajar Mapel' => 'warning',
+                        default => 'gray',
+                    })
+                    ->placeholder('-'),
+                TextColumn::make('pengajar_mapel_count')->label('Mapel')->counts('pengajarMapel'),
+                TextColumn::make('kelas_wali_count')->label('Wali Kelas')->counts('kelasWali'),
                 TextColumn::make('no_hp')->label('No. HP')->placeholder('-'),
                 TextColumn::make('user.username')->label('Username')->placeholder('Belum ada'),
                 IconColumn::make('user.is_active')->label('Aktif')->boolean(),
@@ -74,6 +96,13 @@ class UstadzResource extends Resource
                 EditAction::make(),
                 DeleteAction::make(),
             ]);
+    }
+
+    public static function getRelations(): array
+    {
+        return [
+            PengajarMapelRelationManager::class,
+        ];
     }
 
     public static function getPages(): array

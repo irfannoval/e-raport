@@ -11,6 +11,7 @@ class DatabaseSeeder extends Seeder
         $this->call([
             ProfilLembagaSeeder::class,
             KomponenSeeder::class,
+            KelasSeeder::class,
             DemoUserSeeder::class,
         ]);
     }

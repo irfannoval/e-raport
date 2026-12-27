@@ -36,4 +36,34 @@ class Ustadz extends Model
     {
         return $this->hasMany(PengajarMapel::class);
     }
+
+    public function isPengajarOnly(): bool
+    {
+        $jabatan = strtolower(trim((string) $this->jabatan));
+
+        return $jabatan === 'pengajar mapel' || $jabatan === 'pengajar';
+    }
+
+    public function isWaliKelasOnly(): bool
+    {
+        return strtolower(trim((string) $this->jabatan)) === 'wali kelas';
+    }
+
+    public function canAccessWaliKelasFeatures(): bool
+    {
+        if ($this->isPengajarOnly()) {
+            return false;
+        }
+
+        return $this->kelasWali()->exists();
+    }
+
+    public function canAccessPengajarFeatures(): bool
+    {
+        if ($this->isWaliKelasOnly()) {
+            return false;
+        }
+
+        return $this->pengajarMapel()->exists();
+    }
 }

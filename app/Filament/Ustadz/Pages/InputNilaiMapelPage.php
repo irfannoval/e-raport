@@ -32,7 +32,7 @@ class InputNilaiMapelPage extends Page
     {
         $ustadz = Auth::user()?->ustadz;
 
-        return $ustadz !== null && $ustadz->pengajarMapel()->exists();
+        return $ustadz !== null && $ustadz->canAccessPengajarFeatures();
     }
 
     public ?int $assignmentId = null;

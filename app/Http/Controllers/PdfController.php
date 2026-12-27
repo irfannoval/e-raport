@@ -22,7 +22,11 @@ class PdfController extends Controller
         $anggotaKelas->loadMissing(['santri', 'kelas', 'rapor']);
 
         if ($user->role === UserRole::Ustadz) {
-            abort_unless($anggotaKelas->kelas->wali_kelas_id === $user->ustadz?->id, 403);
+            abort_unless(
+                $user->ustadz?->canAccessWaliKelasFeatures()
+                    && $anggotaKelas->kelas->wali_kelas_id === $user->ustadz?->id,
+                403
+            );
         } elseif ($user->role === UserRole::Wali) {
             abort_unless($anggotaKelas->santri->wali_santri_id === $user->waliSantri?->id, 403);
             abort_unless($anggotaKelas->rapor->contains(fn ($r) => $r->status === StatusRapor::Final), 403, 'Rapor belum final.');
@@ -43,7 +47,11 @@ class PdfController extends Controller
         abort_unless($user && $user->is_active, 403);
 
         if ($user->role === UserRole::Ustadz) {
-            abort_unless($kelas->wali_kelas_id === $user->ustadz?->id, 403);
+            abort_unless(
+                $user->ustadz?->canAccessWaliKelasFeatures()
+                    && $kelas->wali_kelas_id === $user->ustadz?->id,
+                403
+            );
         } else {
             abort_unless($user->role === UserRole::Admin, 403);
         }
