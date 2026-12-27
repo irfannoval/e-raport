@@ -1,0 +1,169 @@
+<?php
+
+namespace App\Services;
+
+use App\Enums\StatusRapor;
+use App\Models\AnggotaKelas;
+use App\Models\Kelas;
+use App\Models\Komponen;
+use App\Models\Periode;
+use App\Models\ProfilLembaga;
+use App\Models\Rapor;
+use Mpdf\Mpdf;
+
+class RaporPdfService
+{
+    public function __construct(
+        protected RaporCalculatorService $calculator,
+    ) {}
+
+    public function renderPdfForAnggota(AnggotaKelas $anggotaKelas): string
+    {
+        $html = $this->buildHtmlForAnggota($anggotaKelas);
+        $mpdf = $this->makeMpdf($anggotaKelas);
+        $mpdf->WriteHTML($html);
+
+        return $mpdf->Output('', 'S');
+    }
+
+    public function renderPdfForKelas(Kelas $kelas): string
+    {
+        $anggotaList = AnggotaKelas::with(['santri.waliSantri', 'kelas.tahunAjaran', 'kelas.waliKelas'])
+            ->where('kelas_id', $kelas->id)
+            ->orderBy('id')
+            ->get();
+
+        $mpdf = $this->makeMpdf(null);
+
+        foreach ($anggotaList as $idx => $anggota) {
+            if ($idx > 0) {
+                $mpdf->AddPage();
+            }
+
+            $data = $this->prepareViewData($anggota);
+            $mpdf->SetWatermarkText($data['has_draf'] ? 'مسودة / DRAF' : '');
+            $mpdf->showWatermarkText = $data['has_draf'];
+
+            $html = view('pdf.rapor', $data)->render();
+            $mpdf->WriteHTML($html);
+        }
+
+        return $mpdf->Output('', 'S');
+    }
+
+    public function buildHtmlForAnggota(AnggotaKelas $anggotaKelas): string
+    {
+        $data = $this->prepareViewData($anggotaKelas);
+
+        return view('pdf.rapor', $data)->render();
+    }
+
+    public function prepareViewData(AnggotaKelas $anggotaKelas): array
+    {
+        $anggotaKelas->loadMissing([
+            'santri.waliSantri',
+            'kelas.tahunAjaran',
+            'kelas.waliKelas',
+            'rapor.nilai.komponen.kelompokNilai',
+            'rapor.capaianTahfidz',
+            'rapor.periode',
+        ]);
+
+        $profil = ProfilLembaga::first();
+        $tahunAjaran = $anggotaKelas->kelas->tahunAjaran;
+        $periodes = Periode::where('tahun_ajaran_id', $tahunAjaran->id)
+            ->orderBy('tanggal_mulai')
+            ->orderBy('id')
+            ->take(2)
+            ->get();
+
+        $periode1 = $periodes->get(0);
+        $periode2 = $periodes->get(1);
+
+        $rapor1 = $periode1
+            ? $anggotaKelas->rapor->firstWhere('periode_id', $periode1->id)
+            : null;
+        $rapor2 = $periode2
+            ? $anggotaKelas->rapor->firstWhere('periode_id', $periode2->id)
+            : null;
+
+        $komponenList = Komponen::with('kelompokNilai')
+            ->untukTingkat($anggotaKelas->kelas->tingkat)
+            ->get();
+
+        $nilai1 = $rapor1 ? $rapor1->nilai->keyBy('komponen_id') : collect();
+        $nilai2 = $rapor2 ? $rapor2->nilai->keyBy('komponen_id') : collect();
+
+        $ringkasan1 = $rapor1 ? $this->calculator->hitungRingkasanRapor($rapor1) : null;
+        $ringkasan2 = $rapor2 ? $this->calculator->hitungRingkasanRapor($rapor2) : null;
+        $rank1 = $rapor1 ? $this->calculator->hitungPeringkatKelas($rapor1) : null;
+        $rank2 = $rapor2 ? $this->calculator->hitungPeringkatKelas($rapor2) : null;
+
+        $hasDraf = ($rapor1 && $rapor1->status !== StatusRapor::Final)
+            || ($rapor2 && $rapor2->status !== StatusRapor::Final)
+            || (! $rapor1 && ! $rapor2);
+
+        $logoPath = null;
+        if ($profil?->logo && file_exists(storage_path('app/public/' . $profil->logo))) {
+            $logoPath = storage_path('app/public/' . $profil->logo);
+        }
+
+        return [
+            'profil' => $profil,
+            'logo_path' => $logoPath,
+            'anggota' => $anggotaKelas,
+            'santri' => $anggotaKelas->santri,
+            'kelas' => $anggotaKelas->kelas,
+            'tahun_ajaran' => $tahunAjaran,
+            'periode1' => $periode1,
+            'periode2' => $periode2,
+            'rapor1' => $rapor1,
+            'rapor2' => $rapor2,
+            'komponen_list' => $komponenList,
+            'nilai1' => $nilai1,
+            'nilai2' => $nilai2,
+            'ringkasan1' => $ringkasan1,
+            'ringkasan2' => $ringkasan2,
+            'rank1' => $rank1,
+            'rank2' => $rank2,
+            'has_draf' => $hasDraf,
+        ];
+    }
+
+    protected function makeMpdf(?AnggotaKelas $anggotaKelas): Mpdf
+    {
+        $tempDir = storage_path('app/mpdf');
+        if (! is_dir($tempDir)) {
+            mkdir($tempDir, 0775, true);
+        }
+
+        $mpdf = new Mpdf([
+            'mode' => 'utf-8',
+            'format' => 'A4',
+            'orientation' => 'L',
+            'margin_left' => 10,
+            'margin_right' => 10,
+            'margin_top' => 10,
+            'margin_bottom' => 10,
+            'default_font' => 'xbriyaz',
+            'autoScriptToLang' => true,
+            'autoLangToFont' => true,
+            'tempDir' => $tempDir,
+        ]);
+
+        $mpdf->SetDirectionality('rtl');
+
+        if ($anggotaKelas) {
+            $data = $this->prepareViewData($anggotaKelas);
+            if ($data['has_draf']) {
+                $mpdf->SetWatermarkText('مسودة / DRAF');
+                $mpdf->showWatermarkText = true;
+                $mpdf->watermarkTextAlpha = 0.08;
+            }
+        } else {
+            $mpdf->watermarkTextAlpha = 0.08;
+        }
+
+        return $mpdf;
+    }
+}

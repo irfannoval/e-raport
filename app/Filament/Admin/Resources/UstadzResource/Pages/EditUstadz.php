@@ -1,0 +1,63 @@
+<?php
+
+namespace App\Filament\Admin\Resources\UstadzResource\Pages;
+
+use App\Enums\UserRole;
+use App\Filament\Admin\Resources\UstadzResource;
+use App\Models\User;
+use Filament\Actions\DeleteAction;
+use Filament\Resources\Pages\EditRecord;
+use Illuminate\Support\Facades\Hash;
+
+class EditUstadz extends EditRecord
+{
+    protected static string $resource = UstadzResource::class;
+
+    protected function getHeaderActions(): array
+    {
+        return [DeleteAction::make()];
+    }
+
+    protected function mutateFormDataBeforeFill(array $data): array
+    {
+        $user = $this->record->user;
+        $data['account_username'] = $user?->username;
+        $data['account_is_active'] = $user?->is_active ?? true;
+
+        return $data;
+    }
+
+    protected function mutateFormDataBeforeSave(array $data): array
+    {
+        $username = trim((string) ($data['account_username'] ?? ''));
+        $password = (string) ($data['account_password'] ?? '');
+        $isActive = (bool) ($data['account_is_active'] ?? true);
+
+        unset($data['account_username'], $data['account_password'], $data['account_is_active']);
+
+        if ($username !== '') {
+            if ($this->record->user) {
+                $payload = [
+                    'name' => $data['nama'],
+                    'username' => $username,
+                    'is_active' => $isActive,
+                ];
+                if ($password !== '') {
+                    $payload['password'] = Hash::make($password);
+                }
+                $this->record->user->update($payload);
+            } elseif ($password !== '') {
+                $user = User::create([
+                    'name' => $data['nama'],
+                    'username' => $username,
+                    'password' => Hash::make($password),
+                    'role' => UserRole::Ustadz,
+                    'is_active' => $isActive,
+                ]);
+                $data['user_id'] = $user->id;
+            }
+        }
+
+        return $data;
+    }
+}
