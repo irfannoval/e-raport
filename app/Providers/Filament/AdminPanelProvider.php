@@ -36,7 +36,7 @@ class AdminPanelProvider extends PanelProvider
             ])
             ->renderHook(
                 PanelsRenderHook::HEAD_END,
-                fn (): HtmlString => new HtmlString('<link rel="stylesheet" href="' . asset('css/erapor-custom.css') . '?v=1">'),
+                fn (): HtmlString => new HtmlString('<link rel="stylesheet" href="' . asset('css/erapor-custom.css') . '?v=1">' . view('partials.pwa-head')->render()),
             )
             ->discoverResources(in: app_path('Filament/Admin/Resources'), for: 'App\\Filament\\Admin\\Resources')
             ->discoverPages(in: app_path('Filament/Admin/Pages'), for: 'App\\Filament\\Admin\\Pages')

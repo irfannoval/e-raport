@@ -114,10 +114,11 @@
     @php
         $komponenRows = $komponen_list->values();
         $totalKomponen = $komponenRows->count();
-        $rowSpanSide1 = max(1, (int) ceil($totalKomponen / 4));
-        $rowSpanSide2 = max(1, (int) ceil(($totalKomponen - $rowSpanSide1) / 3));
-        $rowSpanSide3 = max(1, (int) ceil(($totalKomponen - $rowSpanSide1 - $rowSpanSide2) / 2));
-        $rowSpanSide4 = max(1, $totalKomponen - $rowSpanSide1 - $rowSpanSide2 - $rowSpanSide3);
+        $displayRows = max(4, $totalKomponen);
+        $rowSpanSide1 = max(1, (int) ceil($displayRows / 4));
+        $rowSpanSide2 = max(1, (int) ceil(($displayRows - $rowSpanSide1) / 3));
+        $rowSpanSide3 = max(1, (int) ceil(($displayRows - $rowSpanSide1 - $rowSpanSide2) / 2));
+        $rowSpanSide4 = max(1, $displayRows - $rowSpanSide1 - $rowSpanSide2 - $rowSpanSide3);
 
         $idxStart2 = $rowSpanSide1;
         $idxStart3 = $rowSpanSide1 + $rowSpanSide2;
@@ -162,21 +163,27 @@
             <th class="sub-header col-score">امتحانية</th>
         </tr>
 
-        @foreach($komponenRows as $i => $komponen)
+        @for($i = 0; $i < $displayRows; $i++)
             @php
-                $isAngka = $komponen->kelompokNilai?->jenis_isian === \App\Enums\JenisIsian::Angka;
-                $kkm = $komponen->kkm !== null ? (float) $komponen->kkm : null;
-                $n1 = $nilai1->get($komponen->id);
-                $n2 = $nilai2->get($komponen->id);
+                $komponen = $komponenRows->get($i);
+                $isAngka = $komponen && $komponen->kelompokNilai?->jenis_isian === \App\Enums\JenisIsian::Angka;
+                $kkm = $komponen && $komponen->kkm !== null ? (float) $komponen->kkm : null;
+                $n1 = $komponen ? $nilai1->get($komponen->id) : null;
+                $n2 = $komponen ? $nilai2->get($komponen->id) : null;
                 $h1 = $n1?->nilai_harian !== null ? (float) $n1->nilai_harian : null;
                 $u1 = $n1?->nilai_ujian !== null ? (float) $n1->nilai_ujian : null;
                 $h2 = $n2?->nilai_harian !== null ? (float) $n2->nilai_harian : null;
                 $u2 = $n2?->nilai_ujian !== null ? (float) $n2->nilai_ujian : null;
             @endphp
             <tr>
-                <td class="col-no">{{ $i + 1 }}</td>
-                <td class="col-mapel mapel-name">{{ $komponen->nama_arab ?: $komponen->nama }}</td>
-                @if($isAngka)
+                <td class="col-no">{{ $komponen ? $i + 1 : '' }}</td>
+                <td class="col-mapel mapel-name">{{ $komponen ? ($komponen->nama_arab ?: $komponen->nama) : '' }}</td>
+                @if(! $komponen)
+                    <td class="col-score score-cell"></td>
+                    <td class="col-score score-cell"></td>
+                    <td class="col-score score-cell"></td>
+                    <td class="col-score score-cell"></td>
+                @elseif($isAngka)
                     <td class="col-score score-cell {{ $kkm !== null && $h1 !== null && $h1 < $kkm ? 'low' : '' }}">{{ $h1 !== null ? rtrim(rtrim(number_format($h1, 1), '0'), '.') : '' }}</td>
                     <td class="col-score score-cell {{ $kkm !== null && $u1 !== null && $u1 < $kkm ? 'low' : '' }}">{{ $u1 !== null ? rtrim(rtrim(number_format($u1, 1), '0'), '.') : '' }}</td>
                     <td class="col-score score-cell {{ $kkm !== null && $h2 !== null && $h2 < $kkm ? 'low' : '' }}">{{ $h2 !== null ? rtrim(rtrim(number_format($h2, 1), '0'), '.') : '' }}</td>
@@ -210,7 +217,7 @@
                     </td>
                 @endif
             </tr>
-        @endforeach
+        @endfor
 
         <tr>
             <td colspan="2" class="summary-label">مجموع الدرجات</td>

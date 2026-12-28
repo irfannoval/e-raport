@@ -35,7 +35,7 @@ class WaliPanelProvider extends PanelProvider
             ])
             ->renderHook(
                 PanelsRenderHook::HEAD_END,
-                fn (): HtmlString => new HtmlString('<link rel="stylesheet" href="' . asset('css/erapor-custom.css') . '?v=1">'),
+                fn (): HtmlString => new HtmlString('<link rel="stylesheet" href="' . asset('css/erapor-custom.css') . '?v=1">' . view('partials.pwa-head')->render()),
             )
             ->discoverResources(in: app_path('Filament/Wali/Resources'), for: 'App\\Filament\\Wali\\Resources')
             ->discoverPages(in: app_path('Filament/Wali/Pages'), for: 'App\\Filament\\Wali\\Pages')

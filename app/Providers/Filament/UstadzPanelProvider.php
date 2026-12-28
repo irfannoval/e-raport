@@ -35,7 +35,7 @@ class UstadzPanelProvider extends PanelProvider
             ])
             ->renderHook(
                 PanelsRenderHook::HEAD_END,
-                fn (): HtmlString => new HtmlString('<link rel="stylesheet" href="' . asset('css/erapor-custom.css') . '?v=1">'),
+                fn (): HtmlString => new HtmlString('<link rel="stylesheet" href="' . asset('css/erapor-custom.css') . '?v=1">' . view('partials.pwa-head')->render()),
             )
             ->discoverResources(in: app_path('Filament/Ustadz/Resources'), for: 'App\\Filament\\Ustadz\\Resources')
             ->discoverPages(in: app_path('Filament/Ustadz/Pages'), for: 'App\\Filament\\Ustadz\\Pages')
