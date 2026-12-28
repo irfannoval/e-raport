@@ -38,4 +38,20 @@ class AnggotaKelas extends Model
     {
         return $this->hasMany(Rapor::class);
     }
+
+    public function hasFinalRaporPeriodeBerjalan(): bool
+    {
+        $periodeAktif = Periode::aktif();
+
+        if ($periodeAktif) {
+            return $this->rapor()
+                ->where('periode_id', $periodeAktif->id)
+                ->where('status', \App\Enums\StatusRapor::Final)
+                ->exists();
+        }
+
+        return $this->rapor()
+            ->where('status', \App\Enums\StatusRapor::Final)
+            ->exists();
+    }
 }

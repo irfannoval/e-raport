@@ -6,7 +6,6 @@ use App\Enums\JenisIsian;
 use App\Enums\StatusRapor;
 use App\Models\AnggotaKelas;
 use App\Models\BankKalimat;
-use App\Models\CapaianTahfidz;
 use App\Models\Kelas;
 use App\Models\Komponen;
 use App\Models\Nilai;
@@ -27,7 +26,7 @@ class InputNilaiKelasPage extends Page
 
     protected static ?string $navigationLabel = 'Rapor & Finalisasi (Wali Kelas)';
 
-    protected static ?string $title = 'Rapor Santri, Tahfidz, Kehadiran & Finalisasi';
+    protected static ?string $title = 'Rapor Santri, Kehadiran & Finalisasi';
 
     protected static ?int $navigationSort = 2;
 
@@ -50,15 +49,6 @@ class InputNilaiKelasPage extends Page
     public array $nilaiInputs = [];
 
     public array $kehadiran = ['sakit' => 0, 'izin' => 0, 'alpa' => 0, 'catatan' => ''];
-
-    public array $tahfidz = [
-        'juz_awal' => null,
-        'surat_awal' => '',
-        'ayat_awal' => null,
-        'jumlah_hafalan' => null,
-        'surat_akhir' => '',
-        'ayat_akhir' => null,
-    ];
 
     public bool $isFinal = false;
 
@@ -195,14 +185,6 @@ class InputNilaiKelasPage extends Page
     {
         $this->nilaiInputs = [];
         $this->kehadiran = ['sakit' => 0, 'izin' => 0, 'alpa' => 0, 'catatan' => ''];
-        $this->tahfidz = [
-            'juz_awal' => null,
-            'surat_awal' => '',
-            'ayat_awal' => null,
-            'jumlah_hafalan' => null,
-            'surat_akhir' => '',
-            'ayat_akhir' => null,
-        ];
         $this->isFinal = false;
         $this->kelengkapan = ['terisi' => 0, 'total' => 0, 'persen' => 0, 'kosong' => []];
 
@@ -216,7 +198,7 @@ class InputNilaiKelasPage extends Page
             return;
         }
 
-        $rapor = Rapor::with(['nilai', 'capaianTahfidz'])
+        $rapor = Rapor::with(['nilai'])
             ->where('anggota_kelas_id', $anggota->id)
             ->where('periode_id', $this->periodeId)
             ->first();
@@ -230,18 +212,6 @@ class InputNilaiKelasPage extends Page
                 'alpa' => $rapor->alpa,
                 'catatan' => $rapor->catatan ?? '',
             ];
-
-            if ($rapor->capaianTahfidz) {
-                $t = $rapor->capaianTahfidz;
-                $this->tahfidz = [
-                    'juz_awal' => $t->juz_awal !== null ? (float) $t->juz_awal : null,
-                    'surat_awal' => $t->surat_awal ?? '',
-                    'ayat_awal' => $t->ayat_awal,
-                    'jumlah_hafalan' => $t->jumlah_hafalan !== null ? (float) $t->jumlah_hafalan : null,
-                    'surat_akhir' => $t->surat_akhir ?? '',
-                    'ayat_akhir' => $t->ayat_akhir,
-                ];
-            }
 
             $this->kelengkapan = app(RaporCalculatorService::class)->hitungKelengkapan($rapor);
         }
@@ -359,18 +329,6 @@ class InputNilaiKelasPage extends Page
                     ]
                 );
             }
-
-            CapaianTahfidz::updateOrCreate(
-                ['rapor_id' => $rapor->id],
-                [
-                    'juz_awal' => $this->tahfidz['juz_awal'] !== '' ? $this->tahfidz['juz_awal'] : null,
-                    'surat_awal' => $this->tahfidz['surat_awal'] ?: null,
-                    'ayat_awal' => $this->tahfidz['ayat_awal'] !== '' ? $this->tahfidz['ayat_awal'] : null,
-                    'jumlah_hafalan' => $this->tahfidz['jumlah_hafalan'] !== '' ? $this->tahfidz['jumlah_hafalan'] : null,
-                    'surat_akhir' => $this->tahfidz['surat_akhir'] ?: null,
-                    'ayat_akhir' => $this->tahfidz['ayat_akhir'] !== '' ? $this->tahfidz['ayat_akhir'] : null,
-                ]
-            );
         });
 
         if ($blockedFinal) {
@@ -381,7 +339,7 @@ class InputNilaiKelasPage extends Page
         }
 
         $this->loadRaporData();
-        Notification::make()->title("Nilai, tahfidz, dan kehadiran tersimpan ({$this->kelengkapan['persen']}% lengkap).")->success()->send();
+        Notification::make()->title("Nilai dan kehadiran tersimpan ({$this->kelengkapan['persen']}% lengkap).")->success()->send();
     }
 
     public function finalisasiKelas(): void

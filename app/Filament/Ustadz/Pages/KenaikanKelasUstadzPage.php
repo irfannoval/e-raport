@@ -135,7 +135,16 @@ class KenaikanKelasUstadzPage extends Page
             }
         }
 
-        $summary = app(KenaikanKelasService::class)->proses($this->rows, $this->kelasTujuanId, $kelas->id);
+        try {
+            $summary = app(KenaikanKelasService::class)->proses($this->rows, $this->kelasTujuanId, $kelas->id);
+        } catch (\RuntimeException $e) {
+            Notification::make()
+                ->title($e->getMessage())
+                ->danger()
+                ->send();
+
+            return;
+        }
 
         Notification::make()
             ->title("Kenaikan kelas diproses: Naik {$summary['naik']}, Tinggal {$summary['tinggal']}, Lulus {$summary['lulus']}, Keluar {$summary['keluar']}.")

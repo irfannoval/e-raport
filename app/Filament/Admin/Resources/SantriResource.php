@@ -35,6 +35,11 @@ class SantriResource extends Resource
 
     protected static ?int $navigationSort = 4;
 
+    public static function canCreate(): bool
+    {
+        return false;
+    }
+
     public static function form(Schema $schema): Schema
     {
         return $schema->components([
@@ -53,16 +58,6 @@ class SantriResource extends Resource
                 ->relationship('waliSantri', 'nama')
                 ->searchable()
                 ->preload(),
-            Select::make('kelas_id')
-                ->label('Kelas (1–3 MDW / 1–3 MDU)')
-                ->options(fn () => Kelas::with('tahunAjaran')
-                    ->orderByDesc('tahun_ajaran_id')
-                    ->orderBy('nama')
-                    ->get()
-                    ->mapWithKeys(fn ($k) => [$k->id => "{$k->tahunAjaran->nama} · {$k->nama}"]))
-                ->searchable()
-                ->preload()
-                ->helperText('Pilih kelas santri pada tahun ajaran berjalan.'),
             Select::make('status')
                 ->label('Status')
                 ->options([
@@ -126,7 +121,6 @@ class SantriResource extends Resource
     {
         return [
             'index' => Pages\ListSantris::route('/'),
-            'create' => Pages\CreateSantri::route('/create'),
             'edit' => Pages\EditSantri::route('/{record}/edit'),
         ];
     }

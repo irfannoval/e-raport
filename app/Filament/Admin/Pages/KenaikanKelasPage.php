@@ -26,6 +26,16 @@ class KenaikanKelasPage extends Page
 
     protected string $view = 'filament.admin.pages.kenaikan-kelas-page';
 
+    public static function canAccess(): bool
+    {
+        return false;
+    }
+
+    public static function shouldRegisterNavigation(): bool
+    {
+        return false;
+    }
+
     public ?int $kelasAsalId = null;
 
     public ?int $kelasTujuanId = null;
@@ -63,19 +73,6 @@ class KenaikanKelasPage extends Page
 
     public function proses(): void
     {
-        if (empty($this->rows)) {
-            Notification::make()->title('Pilih kelas asal terlebih dahulu.')->warning()->send();
-
-            return;
-        }
-
-        $summary = app(KenaikanKelasService::class)->proses($this->rows, $this->kelasTujuanId);
-
-        Notification::make()
-            ->title("Selesai: Naik {$summary['naik']}, Tinggal {$summary['tinggal']}, Lulus {$summary['lulus']}, Keluar {$summary['keluar']}.")
-            ->success()
-            ->send();
-
-        $this->updatedKelasAsalId();
+        Notification::make()->title('Kenaikan kelas hanya dapat diproses oleh Wali Kelas.')->danger()->send();
     }
 }

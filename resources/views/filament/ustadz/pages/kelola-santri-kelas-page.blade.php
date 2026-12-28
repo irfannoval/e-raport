@@ -2,21 +2,12 @@
     <div class="er-stack">
         <div class="er-card">
             <div class="er-field">
-                <label for="kelasId">Pilih Kelas yang Anda Ajar / Wali Kelas</label>
+                <label for="kelasId">Pilih Kelas yang Anda Walikan</label>
                 <select id="kelasId" wire:model.live="kelasId" class="er-select">
                     <option value="">-- Pilih Kelas --</option>
                     @foreach($this->kelasList as $kelas)
-                        @php
-                            $roles = [];
-                            if ($kelas->wali_kelas_id === auth()->user()?->ustadz?->id) {
-                                $roles[] = 'Wali Kelas';
-                            }
-                            if ($kelas->pengajarMapel->isNotEmpty()) {
-                                $roles[] = 'Mapel: ' . $kelas->pengajarMapel->pluck('komponen.nama')->implode(', ');
-                            }
-                        @endphp
                         <option value="{{ $kelas->id }}">
-                            {{ $kelas->tahunAjaran->nama }} · {{ $kelas->nama }} — {{ implode(' | ', $roles) }}
+                            {{ $kelas->tahunAjaran->nama }} · {{ $kelas->nama }} (Wali Kelas)
                         </option>
                     @endforeach
                 </select>
@@ -88,7 +79,7 @@
                 <div class="er-card-header" style="margin-bottom: 0;">
                     <div>
                         <h3 class="er-card-title">Impor Santri dari Excel / CSV</h3>
-                        <p class="er-card-subtitle">Kolom: <code>no_induk</code>, <code>nama</code>, <code>jenis_kelamin</code> (L/P), <code>tanggal_lahir</code> (YYYY-MM-DD opsional). Otomatis masuk ke kelas <strong>{{ $this->selectedKelas->nama }}</strong>.</p>
+                        <p class="er-card-subtitle">Kolom: <code>no_induk</code>, <code>nama</code>, <code>jenis_kelamin</code> (L/P), <code>tanggal_lahir</code> (YYYY-MM-DD opsional). Santri yang sudah terdaftar di kelas lain tidak akan ditimpa atau ditarik.</p>
                     </div>
                     <x-filament::button type="button" color="gray" wire:click="downloadTemplate" icon="heroicon-o-arrow-down-tray" size="sm">
                         Unduh Template Excel
@@ -153,7 +144,7 @@
             </div>
         @else
             <div class="er-empty">
-                Anda belum ditugaskan sebagai Wali Kelas atau Pengajar Mapel di kelas mana pun. Hubungi <strong>Admin</strong> untuk penugasan kelas.
+                Anda belum ditetapkan sebagai Wali Kelas pada kelas mana pun. Hubungi <strong>Admin</strong> untuk penugasan wali kelas.
             </div>
         @endif
     </div>

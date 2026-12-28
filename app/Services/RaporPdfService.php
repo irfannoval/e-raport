@@ -65,7 +65,6 @@ class RaporPdfService
             'kelas.tahunAjaran',
             'kelas.waliKelas',
             'rapor.nilai.komponen.kelompokNilai',
-            'rapor.capaianTahfidz',
             'rapor.periode',
         ]);
 
@@ -151,7 +150,7 @@ class RaporPdfService
         $mpdf = new Mpdf([
             'mode' => 'utf-8',
             'format' => 'A4',
-            'orientation' => 'L',
+            'orientation' => 'P',
             'margin_left' => 10,
             'margin_right' => 10,
             'margin_top' => 10,

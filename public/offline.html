@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#059669">
+    <title>Offline · E-Rapor Pesantren</title>
+    <style>
+        body {
+            margin: 0;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: system-ui, -apple-system, sans-serif;
+            background: #f8fafc;
+            color: #0f172a;
+            padding: 1.5rem;
+        }
+        .card {
+            max-width: 28rem;
+            width: 100%;
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 1rem;
+            padding: 2rem;
+            text-align: center;
+            box-shadow: 0 4px 12px rgba(15, 23, 42, 0.06);
+        }
+        .badge {
+            display: inline-block;
+            padding: 0.35rem 0.85rem;
+            border-radius: 9999px;
+            background: #fef3c7;
+            color: #92400e;
+            font-size: 0.8rem;
+            font-weight: 600;
+            margin-bottom: 1rem;
+        }
+        h1 {
+            margin: 0 0 0.5rem;
+            font-size: 1.25rem;
+        }
+        p {
+            margin: 0 0 1.5rem;
+            font-size: 0.9rem;
+            line-height: 1.6;
+            color: #475569;
+        }
+        button {
+            border: none;
+            background: #059669;
+            color: #ffffff;
+            font-weight: 600;
+            font-size: 0.9rem;
+            padding: 0.65rem 1.25rem;
+            border-radius: 0.5rem;
+            cursor: pointer;
+        }
+        button:hover {
+            background: #047857;
+        }
+    </style>
+</head>
+<body>
+    <div class="card">
+        <span class="badge">Tidak Ada Koneksi Internet</span>
+        <h1>Anda Sedang Offline</h1>
+        <p>
+            Aplikasi <strong>E-Rapor Pesantren</strong> membutuhkan koneksi internet aktif untuk mengakses data santri, input nilai, dan cetak rapor.
+        </p>
+        <button type="button" onclick="window.location.reload()">Coba Muat Ulang</button>
+    </div>
+</body>
+</html>

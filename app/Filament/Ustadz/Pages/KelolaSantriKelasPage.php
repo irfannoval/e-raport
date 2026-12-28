@@ -29,7 +29,7 @@ class KelolaSantriKelasPage extends Page
 
     protected static ?string $navigationLabel = 'Daftar Santri Kelas';
 
-    protected static ?string $title = 'Kelola Daftar Santri Kelas yang Diajar';
+    protected static ?string $title = 'Kelola Daftar Santri Kelas (Wali Kelas)';
 
     protected static ?int $navigationSort = 0;
 
@@ -39,7 +39,7 @@ class KelolaSantriKelasPage extends Page
     {
         $ustadz = Auth::user()?->ustadz;
 
-        return $ustadz !== null && ($ustadz->kelasWali()->exists() || $ustadz->pengajarMapel()->exists());
+        return $ustadz !== null && $ustadz->canAccessWaliKelasFeatures();
     }
 
     public ?int $kelasId = null;
@@ -62,32 +62,37 @@ class KelolaSantriKelasPage extends Page
 
     public function getKelasListProperty()
     {
-        $ustadzId = Auth::user()?->ustadz?->id;
-        if (! $ustadzId) {
+        $ustadz = Auth::user()?->ustadz;
+        if (! $ustadz || ! $ustadz->canAccessWaliKelasFeatures()) {
             return collect();
         }
 
-        $kelasMapelIds = PengajarMapel::where('ustadz_id', $ustadzId)->pluck('kelas_id')->all();
-
-        return Kelas::with(['tahunAjaran', 'pengajarMapel' => fn ($q) => $q->where('ustadz_id', $ustadzId)->with('komponen')])
-            ->where(function ($q) use ($ustadzId, $kelasMapelIds): void {
-                $q->where('wali_kelas_id', $ustadzId);
-                if (! empty($kelasMapelIds)) {
-                    $q->orWhereIn('id', $kelasMapelIds);
-                }
-            })
+        return Kelas::with('tahunAjaran')
+            ->where('wali_kelas_id', $ustadz->id)
             ->orderByDesc('tahun_ajaran_id')
             ->orderBy('nama')
             ->get();
     }
 
-    public function getSelectedKelasProperty(): ?Kelas
+    protected function authorizedKelas(?int $kelasId): ?Kelas
     {
-        if (! $this->kelasId) {
+        if (! $kelasId) {
             return null;
         }
 
-        return $this->kelasList->firstWhere('id', $this->kelasId);
+        $ustadz = Auth::user()?->ustadz;
+        if (! $ustadz || ! $ustadz->canAccessWaliKelasFeatures()) {
+            return null;
+        }
+
+        return Kelas::where('id', $kelasId)
+            ->where('wali_kelas_id', $ustadz->id)
+            ->first();
+    }
+
+    public function getSelectedKelasProperty(): ?Kelas
+    {
+        return $this->authorizedKelas($this->kelasId);
     }
 
     public function getAnggotaListProperty()
@@ -118,13 +123,19 @@ class KelolaSantriKelasPage extends Page
 
     public function tambahSantriAda(): void
     {
-        if (! $this->selectedKelas || ! $this->existingSantriId) {
-            Notification::make()->title('Pilih kelas dan santri terlebih dahulu.')->warning()->send();
+        $kelas = $this->authorizedKelas($this->kelasId);
+        if (! $kelas) {
+            Notification::make()->title('Anda bukan wali kelas dari kelas ini.')->danger()->send();
 
             return;
         }
 
-        $kelas = $this->selectedKelas;
+        if (! $this->existingSantriId) {
+            Notification::make()->title('Pilih santri terlebih dahulu.')->warning()->send();
+
+            return;
+        }
+
         $santri = Santri::findOrFail($this->existingSantriId);
 
         $existingInTa = AnggotaKelas::where('santri_id', $santri->id)
@@ -132,6 +143,15 @@ class KelolaSantriKelasPage extends Page
             ->first();
 
         if ($existingInTa && $existingInTa->kelas_id !== $kelas->id) {
+            if ($existingInTa->hasFinalRaporPeriodeBerjalan()) {
+                Notification::make()
+                    ->title("{$santri->nama} tidak dapat dipindahkan karena rapor periode berjalan sudah Final.")
+                    ->danger()
+                    ->send();
+
+                return;
+            }
+
             $existingInTa->update(['kelas_id' => $kelas->id]);
             Notification::make()->title("{$santri->nama} dipindahkan ke kelas {$kelas->nama}.")->success()->send();
         } else {
@@ -147,7 +167,10 @@ class KelolaSantriKelasPage extends Page
 
     public function tambahSantriBaru(): void
     {
-        if (! $this->selectedKelas) {
+        $kelas = $this->authorizedKelas($this->kelasId);
+        if (! $kelas) {
+            Notification::make()->title('Anda bukan wali kelas dari kelas ini.')->danger()->send();
+
             return;
         }
 
@@ -157,8 +180,6 @@ class KelolaSantriKelasPage extends Page
             'newSantri.jenis_kelamin' => 'required|in:L,P',
             'newSantri.tanggal_lahir' => 'nullable|date',
         ]);
-
-        $kelas = $this->selectedKelas;
 
         DB::transaction(function () use ($kelas): void {
             $santri = Santri::create([
@@ -187,20 +208,23 @@ class KelolaSantriKelasPage extends Page
 
     public function hapusDariKelas(int $anggotaId): void
     {
-        if (! $this->selectedKelas) {
+        $kelas = $this->authorizedKelas($this->kelasId);
+        if (! $kelas) {
+            Notification::make()->title('Anda bukan wali kelas dari kelas ini.')->danger()->send();
+
             return;
         }
 
         $anggota = AnggotaKelas::with('rapor')
             ->where('id', $anggotaId)
-            ->where('kelas_id', $this->selectedKelas->id)
+            ->where('kelas_id', $kelas->id)
             ->first();
 
         if (! $anggota) {
             return;
         }
 
-        if ($anggota->rapor->contains(fn ($r) => $r->isFinal())) {
+        if ($anggota->hasFinalRaporPeriodeBerjalan() || $anggota->rapor->contains(fn ($r) => $r->isFinal())) {
             Notification::make()->title('Santri tidak bisa dihapus karena rapornya sudah Final.')->danger()->send();
 
             return;
@@ -230,8 +254,9 @@ class KelolaSantriKelasPage extends Page
 
     public function imporExcel(): void
     {
-        if (! $this->selectedKelas) {
-            Notification::make()->title('Pilih kelas terlebih dahulu.')->warning()->send();
+        $kelas = $this->authorizedKelas($this->kelasId);
+        if (! $kelas) {
+            Notification::make()->title('Anda bukan wali kelas dari kelas ini.')->danger()->send();
 
             return;
         }
@@ -240,7 +265,6 @@ class KelolaSantriKelasPage extends Page
             'importFile' => 'required|file|mimes:xlsx,csv,txt|max:10240',
         ]);
 
-        $kelas = $this->selectedKelas;
         $ext = strtolower($this->importFile->getClientOriginalExtension());
         $path = $this->importFile->getRealPath();
 
@@ -250,9 +274,10 @@ class KelolaSantriKelasPage extends Page
 
             $imported = 0;
             $skipped = 0;
+            $skippedOtherClass = 0;
             $rowIndex = 0;
 
-            DB::transaction(function () use ($reader, $kelas, &$imported, &$skipped, &$rowIndex): void {
+            DB::transaction(function () use ($reader, $kelas, &$imported, &$skipped, &$skippedOtherClass, &$rowIndex): void {
                 foreach ($reader->getSheetIterator() as $sheet) {
                     foreach ($sheet->getRowIterator() as $row) {
                         $rowIndex++;
@@ -279,28 +304,43 @@ class KelolaSantriKelasPage extends Page
                             $tglValue = $parsed ? date('Y-m-d', $parsed) : null;
                         }
 
-                        $santri = Santri::updateOrCreate(
-                            ['no_induk' => $noInduk],
-                            [
-                                'nama' => $nama,
-                                'jenis_kelamin' => $jk,
-                                'tanggal_lahir' => $tglValue,
-                                'status' => StatusSantri::Aktif,
-                            ]
-                        );
+                        $santri = Santri::where('no_induk', $noInduk)->first();
 
-                        $existingInTa = AnggotaKelas::where('santri_id', $santri->id)
-                            ->whereHas('kelas', fn ($q) => $q->where('tahun_ajaran_id', $kelas->tahun_ajaran_id))
-                            ->first();
+                        if ($santri) {
+                            // Jangan menimpa biodata santri lama atau menariknya dari kelas lain
+                            $existingInTa = AnggotaKelas::where('santri_id', $santri->id)
+                                ->whereHas('kelas', fn ($q) => $q->where('tahun_ajaran_id', $kelas->tahun_ajaran_id))
+                                ->first();
 
-                        if ($existingInTa && $existingInTa->kelas_id !== $kelas->id) {
-                            $existingInTa->update(['kelas_id' => $kelas->id]);
-                        } else {
-                            AnggotaKelas::firstOrCreate([
+                            if ($existingInTa) {
+                                if ($existingInTa->kelas_id !== $kelas->id) {
+                                    $skippedOtherClass++;
+                                } else {
+                                    $skipped++;
+                                }
+                                continue;
+                            }
+
+                            AnggotaKelas::create([
                                 'kelas_id' => $kelas->id,
                                 'santri_id' => $santri->id,
                             ]);
+                            $imported++;
+                            continue;
                         }
+
+                        $santri = Santri::create([
+                            'no_induk' => $noInduk,
+                            'nama' => $nama,
+                            'jenis_kelamin' => $jk,
+                            'tanggal_lahir' => $tglValue,
+                            'status' => StatusSantri::Aktif,
+                        ]);
+
+                        AnggotaKelas::create([
+                            'kelas_id' => $kelas->id,
+                            'santri_id' => $santri->id,
+                        ]);
 
                         $imported++;
                     }
@@ -311,8 +351,13 @@ class KelolaSantriKelasPage extends Page
             $reader->close();
             $this->importFile = null;
 
+            $msg = "Impor selesai: {$imported} santri masuk ke kelas {$kelas->nama}, {$skipped} baris dilewati.";
+            if ($skippedOtherClass > 0) {
+                $msg .= " {$skippedOtherClass} santri sudah terdaftar di kelas lain dan tidak ditarik.";
+            }
+
             Notification::make()
-                ->title("Impor selesai: {$imported} santri masuk ke kelas {$kelas->nama}, {$skipped} baris dilewati.")
+                ->title($msg)
                 ->success()
                 ->send();
         } catch (Throwable $e) {

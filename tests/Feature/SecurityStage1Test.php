@@ -307,10 +307,12 @@ class SecurityStage1Test extends TestCase
     {
         $this->app->detectEnvironment(fn () => 'production');
 
-        $this->seed(DemoUserSeeder::class);
+        (new DemoUserSeeder())->run();
         $this->assertDatabaseMissing('users', ['username' => 'admin']);
 
-        $this->seed(DatabaseSeeder::class);
+        $seeder = new DatabaseSeeder();
+        $seeder->setContainer($this->app);
+        $seeder->run();
         $this->assertDatabaseMissing('users', ['username' => 'admin']);
     }
 }
