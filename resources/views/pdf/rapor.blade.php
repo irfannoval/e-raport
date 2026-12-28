@@ -223,7 +223,17 @@
             <td colspan="2" class="summary-label">مجموع الدرجات</td>
             <td colspan="2" class="score-cell"><strong>{{ $rapor1 && $totalNilai1 !== null && $ringkasan1['jumlah_mapel_terisi'] > 0 ? rtrim(rtrim(number_format($totalNilai1, 1), '0'), '.') : '' }}</strong></td>
             <td colspan="2" class="score-cell"><strong>{{ $rapor2 && $totalNilai2 !== null && $ringkasan2['jumlah_mapel_terisi'] > 0 ? rtrim(rtrim(number_format($totalNilai2, 1), '0'), '.') : '' }}</strong></td>
-            <td rowspan="3" style="font-weight:bold; font-size:10pt;">العظة</td>
+            <td rowspan="3" class="side-block" style="vertical-align: top;">
+                <div class="side-label">العظة</div>
+                @php
+                    $catatanRapor = $rapor2?->catatan ?: $rapor1?->catatan;
+                @endphp
+                @if($catatanRapor)
+                    <div style="font-size: 7.5pt; line-height: 1.35; margin-top: 4px; font-weight: normal; text-align: right; padding: 0 3px;">
+                        {{ $catatanRapor }}
+                    </div>
+                @endif
+            </td>
         </tr>
         <tr>
             <td colspan="2" class="summary-label">نتيجة المعدلة</td>
@@ -257,9 +267,9 @@
         <tr>
             <td colspan="6" class="footer-keputusan">
                 <div>
-                    ينتقل إلى : {{ $keputusan === 'naik' ? '________________' : '__________________' }}
+                    ينتقل إلى : {{ $keputusan === 'naik' && $kelas_tujuan ? $kelas_tujuan->nama : '__________________' }}
                     &nbsp;&nbsp;&nbsp;&nbsp;
-                    القسم : {{ $keputusan === 'naik' ? '____________' : '____________' }}
+                    القسم : {{ $keputusan === 'naik' && $kelas_tujuan ? $kelas_tujuan->tingkat : '____________' }}
                 </div>
                 <div>
                     يثبت في : {{ $keputusan === 'tinggal' ? $kelas->nama : '__________________' }}

@@ -57,7 +57,35 @@ class KenaikanKelasService
                 $anggota->update(['keputusan' => $keputusan]);
                 $santri = $anggota->santri;
 
-                if (in_array($keputusan, [KeputusanKenaikan::Naik, KeputusanKenaikan::Tinggal], true)) {
+                if ($keputusan === KeputusanKenaikan::Naik) {
+                    $targetKelasId = $item['kelas_tujuan_id'] ?? $defaultKelasTujuanId;
+                    if (! $targetKelasId) {
+                        throw new RuntimeException("Keputusan Naik Kelas untuk {$santri->nama} wajib memilih kelas tujuan.");
+                    }
+
+                    $targetKelas = Kelas::find($targetKelasId);
+                    if (! $targetKelas) {
+                        throw new RuntimeException("Kelas tujuan tidak ditemukan untuk {$santri->nama}.");
+                    }
+
+                    $existingTargetTa = AnggotaKelas::where('santri_id', $santri->id)
+                        ->whereHas('kelas', fn ($q) => $q->where('tahun_ajaran_id', $targetKelas->tahun_ajaran_id))
+                        ->where('kelas_id', '!=', $targetKelas->id)
+                        ->get();
+
+                    foreach ($existingTargetTa as $existingRow) {
+                        if ($existingRow->hasFinalRaporPeriodeBerjalan()) {
+                            throw new RuntimeException("Santri {$santri->nama} tidak dapat dipindahkan karena rapor periode berjalan sudah Final.");
+                        }
+                        $existingRow->deleteWithDraftRapor();
+                    }
+
+                    AnggotaKelas::firstOrCreate([
+                        'kelas_id' => $targetKelas->id,
+                        'santri_id' => $santri->id,
+                    ]);
+                    $santri->update(['status' => StatusSantri::Aktif]);
+                } elseif ($keputusan === KeputusanKenaikan::Tinggal) {
                     $targetKelasId = $item['kelas_tujuan_id'] ?? $defaultKelasTujuanId;
                     if ($targetKelasId) {
                         $targetKelas = Kelas::find($targetKelasId);
@@ -71,7 +99,7 @@ class KenaikanKelasService
                                 if ($existingRow->hasFinalRaporPeriodeBerjalan()) {
                                     throw new RuntimeException("Santri {$santri->nama} tidak dapat dipindahkan karena rapor periode berjalan sudah Final.");
                                 }
-                                $existingRow->delete();
+                                $existingRow->deleteWithDraftRapor();
                             }
 
                             AnggotaKelas::firstOrCreate([

@@ -118,12 +118,23 @@ class RaporPdfService
             $logoPath = storage_path('app/public/' . $profil->logo);
         }
 
+        $kelasTujuan = null;
+        if ($anggotaKelas->keputusan?->value === 'naik') {
+            $nextAnggota = AnggotaKelas::with('kelas')
+                ->where('santri_id', $anggotaKelas->santri_id)
+                ->whereHas('kelas', fn ($q) => $q->where('tahun_ajaran_id', '>', $tahunAjaran->id))
+                ->orderBy('id')
+                ->first();
+            $kelasTujuan = $nextAnggota?->kelas;
+        }
+
         return [
             'profil' => $profil,
             'logo_path' => $logoPath,
             'anggota' => $anggotaKelas,
             'santri' => $anggotaKelas->santri,
             'kelas' => $anggotaKelas->kelas,
+            'kelas_tujuan' => $kelasTujuan,
             'tahun_ajaran' => $tahunAjaran,
             'periode1' => $periode1,
             'periode2' => $periode2,

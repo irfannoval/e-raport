@@ -239,4 +239,53 @@ class AccessControlStage2Test extends TestCase
 
         $this->assertNotNull($f['santriB']->deleteRestrictionReason());
     }
+
+    public function test_hapus_dari_kelas_works_with_draft_rapor_and_blocks_pulling_from_other_class(): void
+    {
+        $f = $this->fixture();
+
+        // Santri B has a DRAF rapor in Kelas B
+        Rapor::create([
+            'anggota_kelas_id' => $f['anggotaB']->id,
+            'periode_id' => $f['p1']->id,
+            'status' => StatusRapor::Draf,
+        ]);
+
+        // Wali A tries to pull Santri B into Kelas A -> MUST be blocked
+        $this->actingAs($f['userWaliA']);
+        Livewire::test(KelolaSantriKelasPage::class)
+            ->set('kelasId', $f['kelasA']->id)
+            ->set('existingSantriId', $f['santriB']->id)
+            ->call('tambahSantriAda');
+
+        $this->assertSame($f['kelasB']->id, $f['anggotaB']->fresh()->kelas_id);
+
+        // Wali B removes Santri B (who has a DRAF rapor) -> MUST succeed without FK error
+        $this->actingAs($f['userWaliB']);
+        Livewire::test(KelolaSantriKelasPage::class)
+            ->set('kelasId', $f['kelasB']->id)
+            ->call('hapusDariKelas', $f['anggotaB']->id);
+
+        $this->assertDatabaseMissing('anggota_kelas', ['id' => $f['anggotaB']->id]);
+        $this->assertDatabaseMissing('rapor', ['anggota_kelas_id' => $f['anggotaB']->id]);
+    }
+
+    public function test_naik_kelas_without_target_class_is_rejected(): void
+    {
+        $f = $this->fixture();
+
+        Rapor::create([
+            'anggota_kelas_id' => $f['anggotaA']->id,
+            'periode_id' => $f['p2']->id,
+            'status' => StatusRapor::Final,
+            'difinalisasi_pada' => now(),
+        ]);
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('wajib memilih kelas tujuan');
+
+        app(KenaikanKelasService::class)->proses([
+            ['anggota_id' => $f['anggotaA']->id, 'keputusan' => KeputusanKenaikan::Naik->value],
+        ], null, $f['kelasA']->id);
+    }
 }

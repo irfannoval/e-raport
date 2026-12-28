@@ -54,4 +54,23 @@ class AnggotaKelas extends Model
             ->where('status', \App\Enums\StatusRapor::Final)
             ->exists();
     }
+
+    public function deleteWithDraftRapor(): void
+    {
+        \Illuminate\Support\Facades\DB::transaction(function (): void {
+            if ($this->rapor()->where('status', \App\Enums\StatusRapor::Final)->exists()) {
+                throw new \RuntimeException('Santri tidak dapat dihapus dari kelas karena memiliki rapor berstatus Final.');
+            }
+
+            $raporIds = $this->rapor()->pluck('id');
+            if ($raporIds->isNotEmpty()) {
+                LogBukaKunci::whereIn('rapor_id', $raporIds)->delete();
+                CapaianTahfidz::whereIn('rapor_id', $raporIds)->delete();
+                Nilai::whereIn('rapor_id', $raporIds)->delete();
+                Rapor::whereIn('id', $raporIds)->delete();
+            }
+
+            $this->delete();
+        });
+    }
 }

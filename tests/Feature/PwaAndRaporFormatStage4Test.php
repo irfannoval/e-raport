@@ -80,11 +80,24 @@ class PwaAndRaporFormatStage4Test extends TestCase
         $santri = Santri::create(['wali_santri_id' => $wali->id, 'no_induk' => 'S001', 'nama' => 'Ahmad', 'jenis_kelamin' => JenisKelamin::LakiLaki, 'status' => StatusSantri::Aktif]);
         $anggota = AnggotaKelas::create(['kelas_id' => $kelas->id, 'santri_id' => $santri->id]);
 
-        $r1 = Rapor::create(['anggota_kelas_id' => $anggota->id, 'periode_id' => $p1->id, 'status' => StatusRapor::Final, 'sakit' => 1, 'izin' => 2, 'alpa' => 0]);
+        $r1 = Rapor::create([
+            'anggota_kelas_id' => $anggota->id,
+            'periode_id' => $p1->id,
+            'status' => StatusRapor::Final,
+            'sakit' => 1,
+            'izin' => 2,
+            'alpa' => 0,
+            'catatan' => 'Pertahankan semangat belajar!',
+        ]);
         Nilai::create(['rapor_id' => $r1->id, 'komponen_id' => $mapel->id, 'nilai_harian' => 6.0, 'nilai_ujian' => 7.0]);
 
+        $taNext = TahunAjaran::create(['nama' => '2027/2028']);
+        $kelasNext = Kelas::create(['tahun_ajaran_id' => $taNext->id, 'nama' => '1 MDU', 'tingkat' => '1 MDU']);
+        AnggotaKelas::create(['kelas_id' => $kelasNext->id, 'santri_id' => $santri->id]);
+        $anggota->update(['keputusan' => \App\Enums\KeputusanKenaikan::Naik]);
+
         $service = app(RaporPdfService::class);
-        $html = $service->buildHtmlForAnggota($anggota);
+        $html = $service->buildHtmlForAnggota($anggota->fresh());
 
         foreach ([
             'اسم الطالب', 'القسم', 'المواد', 'الدرجة التي نالها الطالب',
@@ -93,6 +106,8 @@ class PwaAndRaporFormatStage4Test extends TestCase
             'عدم الحضور', 'بمرض', 'بعذر', 'بغير عذر',
             'العظة', 'ايام', 'ينتقل إلى', 'يثبت في',
             'الأستاذ', 'الولى', 'المدير',
+            'Pertahankan semangat belajar!',
+            '1 MDU',
         ] as $expected) {
             $this->assertStringContainsString($expected, $html);
         }

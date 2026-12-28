@@ -119,10 +119,13 @@ class KelolaSantriKelasPage extends Page
             return collect();
         }
 
-        $existingIds = $this->anggotaList->pluck('santri_id')->all();
+        $existingInTaIds = AnggotaKelas::whereHas(
+            'kelas',
+            fn ($q) => $q->where('tahun_ajaran_id', $this->selectedKelas->tahun_ajaran_id)
+        )->pluck('santri_id')->all();
 
         return Santri::where('status', StatusSantri::Aktif)
-            ->whereNotIn('id', $existingIds)
+            ->whereNotIn('id', $existingInTaIds)
             ->orderBy('nama')
             ->get();
     }
@@ -144,29 +147,25 @@ class KelolaSantriKelasPage extends Page
 
         $santri = Santri::findOrFail($this->existingSantriId);
 
-        $existingInTa = AnggotaKelas::where('santri_id', $santri->id)
+        $existingInTa = AnggotaKelas::with('kelas')
+            ->where('santri_id', $santri->id)
             ->whereHas('kelas', fn ($q) => $q->where('tahun_ajaran_id', $kelas->tahun_ajaran_id))
             ->first();
 
         if ($existingInTa && $existingInTa->kelas_id !== $kelas->id) {
-            if ($existingInTa->hasFinalRaporPeriodeBerjalan()) {
-                Notification::make()
-                    ->title("{$santri->nama} tidak dapat dipindahkan karena rapor periode berjalan sudah Final.")
-                    ->danger()
-                    ->send();
+            Notification::make()
+                ->title("{$santri->nama} sudah terdaftar di kelas {$existingInTa->kelas->nama} dan tidak dapat ditarik ke kelas ini.")
+                ->danger()
+                ->send();
 
-                return;
-            }
-
-            $existingInTa->update(['kelas_id' => $kelas->id]);
-            Notification::make()->title("{$santri->nama} dipindahkan ke kelas {$kelas->nama}.")->success()->send();
-        } else {
-            AnggotaKelas::firstOrCreate([
-                'kelas_id' => $kelas->id,
-                'santri_id' => $santri->id,
-            ]);
-            Notification::make()->title("{$santri->nama} ditambahkan ke kelas {$kelas->nama}.")->success()->send();
+            return;
         }
+
+        AnggotaKelas::firstOrCreate([
+            'kelas_id' => $kelas->id,
+            'santri_id' => $santri->id,
+        ]);
+        Notification::make()->title("{$santri->nama} ditambahkan ke kelas {$kelas->nama}.")->success()->send();
 
         $this->existingSantriId = null;
     }
@@ -236,7 +235,7 @@ class KelolaSantriKelasPage extends Page
             return;
         }
 
-        $anggota->delete();
+        $anggota->deleteWithDraftRapor();
         Notification::make()->title('Santri dikeluarkan dari kelas.')->success()->send();
     }
 
