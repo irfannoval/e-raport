@@ -209,4 +209,34 @@ class AccessControlStage2Test extends TestCase
 
         $this->assertDatabaseHas('anggota_kelas', ['id' => $f['anggotaB']->id, 'kelas_id' => $f['kelasB']->id]);
     }
+
+    public function test_admin_can_permanently_delete_santri_without_final_rapor_but_not_with_final(): void
+    {
+        $f = $this->fixture();
+        $this->actingAs($f['admin']);
+
+        // Santri A has only a DRAF rapor -> deletePermanently succeeds and cleans up children
+        Rapor::create([
+            'anggota_kelas_id' => $f['anggotaA']->id,
+            'periode_id' => $f['p1']->id,
+            'status' => StatusRapor::Draf,
+        ]);
+
+        $this->assertNull($f['santriA']->deleteRestrictionReason());
+        $f['santriA']->deletePermanently();
+
+        $this->assertDatabaseMissing('santri', ['id' => $f['santriA']->id]);
+        $this->assertDatabaseMissing('anggota_kelas', ['id' => $f['anggotaA']->id]);
+        $this->assertDatabaseMissing('rapor', ['anggota_kelas_id' => $f['anggotaA']->id]);
+
+        // Santri B has a FINAL rapor -> blocked
+        Rapor::create([
+            'anggota_kelas_id' => $f['anggotaB']->id,
+            'periode_id' => $f['p1']->id,
+            'status' => StatusRapor::Final,
+            'difinalisasi_pada' => now(),
+        ]);
+
+        $this->assertNotNull($f['santriB']->deleteRestrictionReason());
+    }
 }

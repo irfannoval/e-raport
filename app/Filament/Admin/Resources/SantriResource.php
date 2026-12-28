@@ -13,6 +13,7 @@ use Filament\Actions\EditAction;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
+use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
@@ -114,7 +115,27 @@ class SantriResource extends Resource
                     'keluar' => 'Keluar',
                 ]),
             ])
-            ->recordActions([EditAction::make(), DeleteAction::make()]);
+            ->recordActions([
+                EditAction::make(),
+                DeleteAction::make()
+                    ->label('Hapus')
+                    ->modalHeading('Hapus Santri Permanen')
+                    ->modalDescription('Data santri beserta riwayat kelas dan rapor draf akan dihapus permanen. Santri yang memiliki rapor Final tetap tidak bisa dihapus sebelum kuncinya dibuka.')
+                    ->using(function (DeleteAction $action, Santri $record): void {
+                        $reason = $record->deleteRestrictionReason();
+                        if ($reason !== null) {
+                            Notification::make()
+                                ->title('Tidak Dapat Menghapus Santri')
+                                ->body($reason)
+                                ->danger()
+                                ->send();
+
+                            $action->halt();
+                        }
+
+                        $record->deletePermanently();
+                    }),
+            ]);
     }
 
     public static function getPages(): array

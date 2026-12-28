@@ -38,8 +38,14 @@ class KelolaSantriKelasPage extends Page
     public static function canAccess(): bool
     {
         $ustadz = Auth::user()?->ustadz;
+        if (! $ustadz || $ustadz->isPengajarOnly()) {
+            return false;
+        }
 
-        return $ustadz !== null && $ustadz->canAccessWaliKelasFeatures();
+        $jabatan = strtolower(trim((string) $ustadz->jabatan));
+
+        return $ustadz->kelasWali()->exists()
+            || in_array($jabatan, ['wali kelas', 'wali kelas & pengajar'], true);
     }
 
     public ?int $kelasId = null;

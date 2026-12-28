@@ -51,6 +51,45 @@ class Santri extends Model
         return $this->hasOne(Syahadah::class);
     }
 
+    public function hasFinalRapor(): bool
+    {
+        return Rapor::where('status', \App\Enums\StatusRapor::Final)
+            ->whereHas('anggotaKelas', fn ($q) => $q->where('santri_id', $this->id))
+            ->exists();
+    }
+
+    public function deleteRestrictionReason(): ?string
+    {
+        if ($this->hasFinalRapor()) {
+            return 'Santri memiliki rapor berstatus Final yang terkunci. Buka kunci rapornya terlebih dahulu di menu Rapor & Buka Kunci jika memang ingin menghapus permanen.';
+        }
+
+        return null;
+    }
+
+    public function deletePermanently(): void
+    {
+        \Illuminate\Support\Facades\DB::transaction(function (): void {
+            $anggotaIds = $this->anggotaKelas()->pluck('id');
+
+            if ($anggotaIds->isNotEmpty()) {
+                $raporIds = Rapor::whereIn('anggota_kelas_id', $anggotaIds)->pluck('id');
+                if ($raporIds->isNotEmpty()) {
+                    LogBukaKunci::whereIn('rapor_id', $raporIds)->delete();
+                    CapaianTahfidz::whereIn('rapor_id', $raporIds)->delete();
+                    Nilai::whereIn('rapor_id', $raporIds)->delete();
+                    Rapor::whereIn('id', $raporIds)->delete();
+                }
+
+                $this->anggotaKelas()->delete();
+            }
+
+            $this->ujianTahfidz()->delete();
+            $this->syahadah()->delete();
+            $this->delete();
+        });
+    }
+
     public function anggotaKelasTerbaru(): ?AnggotaKelas
     {
         $periodeAktif = Periode::aktif();
