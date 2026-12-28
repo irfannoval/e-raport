@@ -21,6 +21,7 @@ class BackupService
         'periode',
         'kelas',
         'anggota_kelas',
+        'pengajar_mapel',
         'rapor',
         'log_buka_kunci',
         'kelompok_nilai',
@@ -53,9 +54,17 @@ class BackupService
     {
         $decoded = json_decode($json, true);
 
-        if (! is_array($decoded) || ($decoded['app'] ?? null) !== 'e-rapor-pesantren' || ! isset($decoded['tables']) || ! is_array($decoded['tables'])) {
+        if (
+            json_last_error() !== JSON_ERROR_NONE
+            || ! is_array($decoded)
+            || ($decoded['app'] ?? null) !== 'e-rapor-pesantren'
+            || ! isset($decoded['tables'])
+            || ! is_array($decoded['tables'])
+        ) {
             throw new RuntimeException('Format file cadangan tidak valid.');
         }
+
+        $this->validateBackupPayload($decoded['tables']);
 
         $restoredCounts = [];
 
@@ -65,7 +74,7 @@ class BackupService
             DB::transaction(function () use ($decoded, &$restoredCounts): void {
                 foreach (array_reverse($this->tables) as $table) {
                     if (Schema::hasTable($table) && array_key_exists($table, $decoded['tables'])) {
-                        DB::table($table)->truncate();
+                        DB::table($table)->delete();
                     }
                 }
 
@@ -86,5 +95,43 @@ class BackupService
         }
 
         return $restoredCounts;
+    }
+
+    /**
+     * @param  array<string, mixed>  $tablesPayload
+     */
+    protected function validateBackupPayload(array $tablesPayload): void
+    {
+        if (empty($tablesPayload)) {
+            throw new RuntimeException('File cadangan tidak berisi tabel data.');
+        }
+
+        foreach ($tablesPayload as $table => $rows) {
+            if (! is_string($table) || ! in_array($table, $this->tables, true)) {
+                throw new RuntimeException("Tabel tidak dikenal dalam file cadangan: {$table}");
+            }
+
+            if (! is_array($rows)) {
+                throw new RuntimeException("Data untuk tabel {$table} harus berupa array baris.");
+            }
+
+            if (! Schema::hasTable($table)) {
+                continue;
+            }
+
+            $validColumns = Schema::getColumnListing($table);
+
+            foreach ($rows as $index => $row) {
+                if (! is_array($row) || array_is_list($row)) {
+                    throw new RuntimeException("Baris ke-{$index} pada tabel {$table} tidak valid.");
+                }
+
+                foreach (array_keys($row) as $column) {
+                    if (! is_string($column) || ! in_array($column, $validColumns, true)) {
+                        throw new RuntimeException("Kolom tidak dikenal '{$column}' pada tabel {$table}.");
+                    }
+                }
+            }
+        }
     }
 }

@@ -145,10 +145,16 @@ class InputNilaiMapelPage extends Page
             return;
         }
 
-        $ustadzId = Auth::user()?->ustadz?->id;
+        $ustadz = Auth::user()?->ustadz;
+        if (! $ustadz || ! $ustadz->canAccessPengajarFeatures()) {
+            Notification::make()->title('Anda tidak memiliki akses pengajar mapel.')->danger()->send();
+
+            return;
+        }
+
         $assignment = PengajarMapel::with('komponen.kelompokNilai')
             ->where('id', $this->assignmentId)
-            ->where('ustadz_id', $ustadzId)
+            ->where('ustadz_id', $ustadz->id)
             ->first();
 
         if (! $assignment) {
@@ -157,13 +163,31 @@ class InputNilaiMapelPage extends Page
             return;
         }
 
+        $periode = Periode::find($this->periodeId);
+        if (! $periode) {
+            Notification::make()->title('Periode tidak valid.')->danger()->send();
+
+            return;
+        }
+
+        $validAnggotaIds = AnggotaKelas::where('kelas_id', $assignment->kelas_id)
+            ->pluck('id')
+            ->all();
+
         $isAngka = $assignment->komponen->kelompokNilai?->jenis_isian === JenisIsian::Angka;
 
-        if ($isAngka) {
-            foreach ($this->rows as $row) {
-                if ($row['is_final']) {
-                    continue;
-                }
+        foreach ($this->rows as $row) {
+            $anggotaId = isset($row['anggota_id']) ? (int) $row['anggota_id'] : 0;
+            if (! in_array($anggotaId, $validAnggotaIds, true)) {
+                Notification::make()
+                    ->title('Ditemukan santri yang tidak terdaftar pada kelas ini.')
+                    ->danger()
+                    ->send();
+
+                return;
+            }
+
+            if ($isAngka) {
                 foreach (['nilai_harian', 'nilai_ujian'] as $field) {
                     $val = $row[$field] ?? null;
                     if ($val !== null && $val !== '') {
@@ -184,16 +208,29 @@ class InputNilaiMapelPage extends Page
         $saved = 0;
         $skippedFinal = 0;
 
-        DB::transaction(function () use ($assignment, $isAngka, &$saved, &$skippedFinal): void {
+        DB::transaction(function () use ($assignment, $periode, $validAnggotaIds, $isAngka, &$saved, &$skippedFinal): void {
             foreach ($this->rows as $row) {
-                $rapor = Rapor::firstOrCreate(
-                    ['anggota_kelas_id' => $row['anggota_id'], 'periode_id' => $this->periodeId],
-                    ['status' => StatusRapor::Draf],
-                );
+                $anggotaId = (int) $row['anggota_id'];
+                if (! in_array($anggotaId, $validAnggotaIds, true)) {
+                    continue;
+                }
 
-                if ($rapor->isFinal()) {
+                $rapor = Rapor::where('anggota_kelas_id', $anggotaId)
+                    ->where('periode_id', $periode->id)
+                    ->lockForUpdate()
+                    ->first();
+
+                if ($rapor && $rapor->isFinal()) {
                     $skippedFinal++;
                     continue;
+                }
+
+                if (! $rapor) {
+                    $rapor = Rapor::create([
+                        'anggota_kelas_id' => $anggotaId,
+                        'periode_id' => $periode->id,
+                        'status' => StatusRapor::Draf,
+                    ]);
                 }
 
                 Nilai::updateOrCreate(

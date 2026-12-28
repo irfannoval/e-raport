@@ -11,6 +11,10 @@ class DemoUserSeeder extends Seeder
 {
     public function run(): void
     {
+        if (app()->environment('production')) {
+            return;
+        }
+
         User::updateOrCreate(
             ['username' => 'admin'],
             [

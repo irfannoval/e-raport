@@ -21,6 +21,8 @@ class PdfController extends Controller
 
         $anggotaKelas->loadMissing(['santri', 'kelas', 'rapor']);
 
+        $onlyFinal = false;
+
         if ($user->role === UserRole::Ustadz) {
             abort_unless(
                 $user->ustadz?->canAccessWaliKelasFeatures()
@@ -30,9 +32,10 @@ class PdfController extends Controller
         } elseif ($user->role === UserRole::Wali) {
             abort_unless($anggotaKelas->santri->wali_santri_id === $user->waliSantri?->id, 403);
             abort_unless($anggotaKelas->rapor->contains(fn ($r) => $r->status === StatusRapor::Final), 403, 'Rapor belum final.');
+            $onlyFinal = true;
         }
 
-        $pdf = $pdfService->renderPdfForAnggota($anggotaKelas);
+        $pdf = $pdfService->renderPdfForAnggota($anggotaKelas, $onlyFinal);
         $filename = 'rapor-' . str($anggotaKelas->santri->no_induk)->slug() . '.pdf';
 
         return response($pdf, 200, [

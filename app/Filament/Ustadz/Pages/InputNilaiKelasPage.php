@@ -99,7 +99,7 @@ class InputNilaiKelasPage extends Page
 
     public function getAnggotaListProperty()
     {
-        if (! $this->kelasId) {
+        if (! $this->kelasId || ! $this->authorizedKelas($this->kelasId)) {
             return collect();
         }
 
@@ -111,15 +111,41 @@ class InputNilaiKelasPage extends Page
 
     public function getKomponenListProperty()
     {
-        if (! $this->kelasId) {
+        $kelas = $this->kelasId ? $this->authorizedKelas($this->kelasId) : null;
+        if (! $kelas) {
             return collect();
         }
 
-        $kelas = Kelas::find($this->kelasId);
-
         return Komponen::with('kelompokNilai')
-            ->untukTingkat($kelas?->tingkat ?? '')
+            ->untukTingkat($kelas->tingkat ?? '')
             ->get();
+    }
+
+    protected function authorizedKelas(?int $kelasId): ?Kelas
+    {
+        if (! $kelasId) {
+            return null;
+        }
+
+        $ustadz = Auth::user()?->ustadz;
+        if (! $ustadz || ! $ustadz->canAccessWaliKelasFeatures()) {
+            return null;
+        }
+
+        return Kelas::where('id', $kelasId)
+            ->where('wali_kelas_id', $ustadz->id)
+            ->first();
+    }
+
+    protected function authorizedAnggota(?int $anggotaId, ?Kelas $kelas): ?AnggotaKelas
+    {
+        if (! $anggotaId || ! $kelas) {
+            return null;
+        }
+
+        return AnggotaKelas::where('id', $anggotaId)
+            ->where('kelas_id', $kelas->id)
+            ->first();
     }
 
     public function getBankKalimatProperty()
@@ -145,9 +171,23 @@ class InputNilaiKelasPage extends Page
 
     public function applyBankKalimat(string $kalimat): void
     {
-        if ($this->isFinal) {
+        $kelas = $this->authorizedKelas($this->kelasId);
+        $anggota = $this->authorizedAnggota($this->anggotaId, $kelas);
+        if (! $anggota || ! $this->periodeId) {
             return;
         }
+
+        $isFinalDb = Rapor::where('anggota_kelas_id', $anggota->id)
+            ->where('periode_id', $this->periodeId)
+            ->where('status', StatusRapor::Final)
+            ->exists();
+
+        if ($isFinalDb) {
+            $this->isFinal = true;
+
+            return;
+        }
+
         $this->kehadiran['catatan'] = $kalimat;
     }
 
@@ -164,13 +204,20 @@ class InputNilaiKelasPage extends Page
             'ayat_akhir' => null,
         ];
         $this->isFinal = false;
+        $this->kelengkapan = ['terisi' => 0, 'total' => 0, 'persen' => 0, 'kosong' => []];
 
         if (! $this->anggotaId || ! $this->periodeId) {
             return;
         }
 
+        $kelas = $this->authorizedKelas($this->kelasId);
+        $anggota = $this->authorizedAnggota($this->anggotaId, $kelas);
+        if (! $anggota) {
+            return;
+        }
+
         $rapor = Rapor::with(['nilai', 'capaianTahfidz'])
-            ->where('anggota_kelas_id', $this->anggotaId)
+            ->where('anggota_kelas_id', $anggota->id)
             ->where('periode_id', $this->periodeId)
             ->first();
 
@@ -212,18 +259,37 @@ class InputNilaiKelasPage extends Page
 
     public function save(): void
     {
-        if (! $this->anggotaId || ! $this->periodeId) {
+        if (! $this->kelasId || ! $this->anggotaId || ! $this->periodeId) {
             return;
         }
 
-        if ($this->isFinal) {
-            Notification::make()->title('Rapor sudah Final dan terkunci.')->danger()->send();
+        $kelas = $this->authorizedKelas($this->kelasId);
+        if (! $kelas) {
+            Notification::make()->title('Anda bukan wali kelas dari kelas ini.')->danger()->send();
 
             return;
         }
+
+        $anggota = $this->authorizedAnggota($this->anggotaId, $kelas);
+        if (! $anggota) {
+            Notification::make()->title('Santri tidak terdaftar pada kelas ini.')->danger()->send();
+
+            return;
+        }
+
+        $periode = Periode::find($this->periodeId);
+        if (! $periode) {
+            Notification::make()->title('Periode tidak valid.')->danger()->send();
+
+            return;
+        }
+
+        $komponenList = Komponen::with('kelompokNilai')
+            ->untukTingkat($kelas->tingkat ?? '')
+            ->get();
 
         // Validasi angka 1-10 & kehadiran >= 0
-        foreach ($this->komponenList as $komponen) {
+        foreach ($komponenList as $komponen) {
             $input = $this->nilaiInputs[$komponen->id] ?? [];
             if ($komponen->kelompokNilai?->jenis_isian === JenisIsian::Angka) {
                 foreach (['nilai_harian', 'nilai_ujian'] as $field) {
@@ -251,11 +317,27 @@ class InputNilaiKelasPage extends Page
             }
         }
 
-        DB::transaction(function (): void {
-            $rapor = Rapor::firstOrCreate(
-                ['anggota_kelas_id' => $this->anggotaId, 'periode_id' => $this->periodeId],
-                ['status' => StatusRapor::Draf],
-            );
+        $blockedFinal = false;
+
+        DB::transaction(function () use ($anggota, $periode, $komponenList, &$blockedFinal): void {
+            $rapor = Rapor::where('anggota_kelas_id', $anggota->id)
+                ->where('periode_id', $periode->id)
+                ->lockForUpdate()
+                ->first();
+
+            if ($rapor && $rapor->isFinal()) {
+                $blockedFinal = true;
+
+                return;
+            }
+
+            if (! $rapor) {
+                $rapor = Rapor::create([
+                    'anggota_kelas_id' => $anggota->id,
+                    'periode_id' => $periode->id,
+                    'status' => StatusRapor::Draf,
+                ]);
+            }
 
             $rapor->update([
                 'sakit' => (int) ($this->kehadiran['sakit'] ?? 0),
@@ -264,7 +346,7 @@ class InputNilaiKelasPage extends Page
                 'catatan' => $this->kehadiran['catatan'] ?: null,
             ]);
 
-            foreach ($this->komponenList as $komponen) {
+            foreach ($komponenList as $komponen) {
                 $input = $this->nilaiInputs[$komponen->id] ?? [];
                 $isAngka = $komponen->kelompokNilai?->jenis_isian === JenisIsian::Angka;
 
@@ -291,6 +373,13 @@ class InputNilaiKelasPage extends Page
             );
         });
 
+        if ($blockedFinal) {
+            $this->isFinal = true;
+            Notification::make()->title('Rapor sudah Final dan terkunci.')->danger()->send();
+
+            return;
+        }
+
         $this->loadRaporData();
         Notification::make()->title("Nilai, tahfidz, dan kehadiran tersimpan ({$this->kelengkapan['persen']}% lengkap).")->success()->send();
     }
@@ -301,8 +390,19 @@ class InputNilaiKelasPage extends Page
             return;
         }
 
-        $kelas = Kelas::findOrFail($this->kelasId);
-        $periode = Periode::findOrFail($this->periodeId);
+        $kelas = $this->authorizedKelas($this->kelasId);
+        if (! $kelas) {
+            Notification::make()->title('Anda bukan wali kelas dari kelas ini.')->danger()->send();
+
+            return;
+        }
+
+        $periode = Periode::find($this->periodeId);
+        if (! $periode) {
+            Notification::make()->title('Periode tidak valid.')->danger()->send();
+
+            return;
+        }
 
         $result = app(FinalisasiRaporService::class)->finalisasiKelas($kelas, $periode);
 

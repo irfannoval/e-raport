@@ -17,10 +17,10 @@ class RaporPdfService
         protected RaporCalculatorService $calculator,
     ) {}
 
-    public function renderPdfForAnggota(AnggotaKelas $anggotaKelas): string
+    public function renderPdfForAnggota(AnggotaKelas $anggotaKelas, bool $onlyFinal = false): string
     {
-        $html = $this->buildHtmlForAnggota($anggotaKelas);
-        $mpdf = $this->makeMpdf($anggotaKelas);
+        $html = $this->buildHtmlForAnggota($anggotaKelas, $onlyFinal);
+        $mpdf = $this->makeMpdf($anggotaKelas, $onlyFinal);
         $mpdf->WriteHTML($html);
 
         return $mpdf->Output('', 'S');
@@ -51,14 +51,14 @@ class RaporPdfService
         return $mpdf->Output('', 'S');
     }
 
-    public function buildHtmlForAnggota(AnggotaKelas $anggotaKelas): string
+    public function buildHtmlForAnggota(AnggotaKelas $anggotaKelas, bool $onlyFinal = false): string
     {
-        $data = $this->prepareViewData($anggotaKelas);
+        $data = $this->prepareViewData($anggotaKelas, $onlyFinal);
 
         return view('pdf.rapor', $data)->render();
     }
 
-    public function prepareViewData(AnggotaKelas $anggotaKelas): array
+    public function prepareViewData(AnggotaKelas $anggotaKelas, bool $onlyFinal = false): array
     {
         $anggotaKelas->loadMissing([
             'santri.waliSantri',
@@ -87,6 +87,15 @@ class RaporPdfService
             ? $anggotaKelas->rapor->firstWhere('periode_id', $periode2->id)
             : null;
 
+        if ($onlyFinal) {
+            if ($rapor1 && ! $rapor1->isFinal()) {
+                $rapor1 = null;
+            }
+            if ($rapor2 && ! $rapor2->isFinal()) {
+                $rapor2 = null;
+            }
+        }
+
         $komponenList = Komponen::with('kelompokNilai')
             ->untukTingkat($anggotaKelas->kelas->tingkat)
             ->get();
@@ -99,9 +108,11 @@ class RaporPdfService
         $rank1 = $rapor1 ? $this->calculator->hitungPeringkatKelas($rapor1) : null;
         $rank2 = $rapor2 ? $this->calculator->hitungPeringkatKelas($rapor2) : null;
 
-        $hasDraf = ($rapor1 && $rapor1->status !== StatusRapor::Final)
+        $hasDraf = ! $onlyFinal && (
+            ($rapor1 && $rapor1->status !== StatusRapor::Final)
             || ($rapor2 && $rapor2->status !== StatusRapor::Final)
-            || (! $rapor1 && ! $rapor2);
+            || (! $rapor1 && ! $rapor2)
+        );
 
         $logoPath = null;
         if ($profil?->logo && file_exists(storage_path('app/public/' . $profil->logo))) {
@@ -130,7 +141,7 @@ class RaporPdfService
         ];
     }
 
-    protected function makeMpdf(?AnggotaKelas $anggotaKelas): Mpdf
+    protected function makeMpdf(?AnggotaKelas $anggotaKelas, bool $onlyFinal = false): Mpdf
     {
         $tempDir = storage_path('app/mpdf');
         if (! is_dir($tempDir)) {
@@ -154,7 +165,7 @@ class RaporPdfService
         $mpdf->SetDirectionality('rtl');
 
         if ($anggotaKelas) {
-            $data = $this->prepareViewData($anggotaKelas);
+            $data = $this->prepareViewData($anggotaKelas, $onlyFinal);
             if ($data['has_draf']) {
                 $mpdf->SetWatermarkText('مسودة / DRAF');
                 $mpdf->showWatermarkText = true;

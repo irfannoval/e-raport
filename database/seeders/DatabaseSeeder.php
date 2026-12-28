@@ -8,11 +8,16 @@ class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
-        $this->call([
+        $seeders = [
             ProfilLembagaSeeder::class,
             KomponenSeeder::class,
             KelasSeeder::class,
-            DemoUserSeeder::class,
-        ]);
+        ];
+
+        if (! app()->environment('production')) {
+            $seeders[] = DemoUserSeeder::class;
+        }
+
+        $this->call($seeders);
     }
 }

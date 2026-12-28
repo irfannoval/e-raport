@@ -105,15 +105,37 @@ class KenaikanKelasUstadzPage extends Page
             return;
         }
 
-        $ustadzId = Auth::user()?->ustadz?->id;
-        $allowed = Kelas::where('id', $this->kelasAsalId)->where('wali_kelas_id', $ustadzId)->exists();
-        if (! $allowed) {
+        $ustadz = Auth::user()?->ustadz;
+        if (! $ustadz || ! $ustadz->canAccessWaliKelasFeatures()) {
+            Notification::make()->title('Anda tidak memiliki akses wali kelas.')->danger()->send();
+
+            return;
+        }
+
+        $kelas = Kelas::where('id', $this->kelasAsalId)
+            ->where('wali_kelas_id', $ustadz->id)
+            ->first();
+
+        if (! $kelas) {
             Notification::make()->title('Anda bukan wali kelas dari kelas ini.')->danger()->send();
 
             return;
         }
 
-        $summary = app(KenaikanKelasService::class)->proses($this->rows, $this->kelasTujuanId);
+        $validAnggotaIds = AnggotaKelas::where('kelas_id', $kelas->id)
+            ->pluck('id')
+            ->all();
+
+        foreach ($this->rows as $row) {
+            $anggotaId = isset($row['anggota_id']) ? (int) $row['anggota_id'] : 0;
+            if (! in_array($anggotaId, $validAnggotaIds, true)) {
+                Notification::make()->title('Ditemukan santri yang tidak terdaftar pada kelas ini.')->danger()->send();
+
+                return;
+            }
+        }
+
+        $summary = app(KenaikanKelasService::class)->proses($this->rows, $this->kelasTujuanId, $kelas->id);
 
         Notification::make()
             ->title("Kenaikan kelas diproses: Naik {$summary['naik']}, Tinggal {$summary['tinggal']}, Lulus {$summary['lulus']}, Keluar {$summary['keluar']}.")

@@ -14,14 +14,18 @@ class KenaikanKelasService
      * @param  array<int, array{anggota_id: int, keputusan: string, kelas_tujuan_id?: int|null}>  $items
      * @return array{naik: int, tinggal: int, lulus: int, keluar: int}
      */
-    public function proses(array $items, ?int $defaultKelasTujuanId = null): array
+    public function proses(array $items, ?int $defaultKelasTujuanId = null, ?int $allowedKelasAsalId = null): array
     {
         $summary = ['naik' => 0, 'tinggal' => 0, 'lulus' => 0, 'keluar' => 0];
 
-        DB::transaction(function () use ($items, $defaultKelasTujuanId, &$summary): void {
+        DB::transaction(function () use ($items, $defaultKelasTujuanId, $allowedKelasAsalId, &$summary): void {
             foreach ($items as $item) {
                 $anggota = AnggotaKelas::with(['santri', 'kelas'])->find($item['anggota_id']);
                 if (! $anggota) {
+                    continue;
+                }
+
+                if ($allowedKelasAsalId !== null && $anggota->kelas_id !== $allowedKelasAsalId) {
                     continue;
                 }
 
