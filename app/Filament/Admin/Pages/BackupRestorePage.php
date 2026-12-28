@@ -32,23 +32,26 @@ class BackupRestorePage extends Page
 
     public function downloadBackup(): StreamedResponse
     {
-        $json = app(BackupService::class)->exportJson();
-        $filename = 'backup-erapor-' . now()->format('Ymd-His') . '.json';
+        $filename = 'backup-erapor-' . now()->format('Ymd-His') . '.xlsx';
 
-        return response()->streamDownload(function () use ($json): void {
-            echo $json;
-        }, $filename, ['Content-Type' => 'application/json']);
+        return response()->streamDownload(function (): void {
+            $tmpPath = tempnam(sys_get_temp_dir(), 'bak_') . '.xlsx';
+            app(BackupService::class)->exportExcel($tmpPath);
+            readfile($tmpPath);
+            @unlink($tmpPath);
+        }, $filename, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        ]);
     }
 
     public function restoreBackup(): void
     {
         $this->validate([
-            'backupFile' => 'required|file|mimes:json,txt|max:20480',
+            'backupFile' => 'required|file|mimes:xlsx|max:20480',
         ]);
 
         try {
-            $contents = file_get_contents($this->backupFile->getRealPath());
-            $counts = app(BackupService::class)->restoreFromJson((string) $contents);
+            $counts = app(BackupService::class)->restoreFromExcel($this->backupFile->getRealPath());
             $totalRows = array_sum($counts);
 
             Notification::make()

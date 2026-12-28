@@ -4,6 +4,9 @@ namespace App\Services;
 
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use OpenSpout\Common\Entity\Row;
+use OpenSpout\Reader\XLSX\Reader as XlsxReader;
+use OpenSpout\Writer\XLSX\Writer as XlsxWriter;
 use RuntimeException;
 
 class BackupService
@@ -21,16 +24,116 @@ class BackupService
         'periode',
         'kelas',
         'anggota_kelas',
-        'pengajar_mapel',
         'rapor',
         'log_buka_kunci',
         'kelompok_nilai',
         'komponen',
+        'pengajar_mapel',
         'nilai',
         'capaian_tahfidz',
         'ujian_tahfidz',
         'syahadah',
     ];
+
+    public function exportExcel(string $outputPath): void
+    {
+        $writer = new XlsxWriter();
+        $writer->openToFile($outputPath);
+
+        $isFirstSheet = true;
+
+        foreach ($this->tables as $table) {
+            if (! Schema::hasTable($table)) {
+                continue;
+            }
+
+            $sheet = $isFirstSheet ? $writer->getCurrentSheet() : $writer->addNewSheetAndMakeItCurrent();
+            $sheet->setName($table);
+            $isFirstSheet = false;
+
+            $columns = Schema::getColumnListing($table);
+            $writer->addRow(Row::fromValues($columns));
+
+            $rows = DB::table($table)->get();
+            foreach ($rows as $row) {
+                $rowArray = (array) $row;
+                $values = [];
+                foreach ($columns as $col) {
+                    $val = $rowArray[$col] ?? null;
+                    if (is_bool($val)) {
+                        $values[] = $val ? 1 : 0;
+                    } elseif ($val === null) {
+                        $values[] = '';
+                    } elseif (is_scalar($val)) {
+                        $values[] = $val;
+                    } else {
+                        $values[] = json_encode($val, JSON_UNESCAPED_UNICODE);
+                    }
+                }
+                $writer->addRow(Row::fromValues($values));
+            }
+        }
+
+        $writer->close();
+    }
+
+    public function restoreFromExcel(string $filePath): array
+    {
+        $reader = new XlsxReader();
+        $reader->open($filePath);
+
+        $tablesPayload = [];
+
+        try {
+            foreach ($reader->getSheetIterator() as $sheet) {
+                $table = trim($sheet->getName());
+                $headers = null;
+                $rows = [];
+
+                foreach ($sheet->getRowIterator() as $row) {
+                    $cells = $row->toArray();
+
+                    if ($headers === null) {
+                        $headers = array_map(fn ($v) => trim((string) $v), $cells);
+                        continue;
+                    }
+
+                    // Lewati baris kosong sepenuhnya
+                    $hasValue = false;
+                    foreach ($cells as $c) {
+                        if ($c !== null && $c !== '') {
+                            $hasValue = true;
+                            break;
+                        }
+                    }
+                    if (! $hasValue) {
+                        continue;
+                    }
+
+                    $assoc = [];
+                    foreach ($headers as $idx => $col) {
+                        if ($col === '') {
+                            continue;
+                        }
+                        $val = $cells[$idx] ?? null;
+                        if ($val instanceof \DateTimeInterface) {
+                            $val = $val->format('Y-m-d H:i:s');
+                        } elseif ($val === '') {
+                            $val = null;
+                        }
+                        $assoc[$col] = $val;
+                    }
+                    $rows[] = $assoc;
+                }
+
+                $tablesPayload[$table] = $rows;
+            }
+        } finally {
+            $reader->close();
+        }
+
+        return $this->restoreTablesPayload($tablesPayload);
+    }
 
     public function exportJson(): string
     {
@@ -64,26 +167,34 @@ class BackupService
             throw new RuntimeException('Format file cadangan tidak valid.');
         }
 
-        $this->validateBackupPayload($decoded['tables']);
+        return $this->restoreTablesPayload($decoded['tables']);
+    }
+
+    /**
+     * @param  array<string, mixed>  $tablesPayload
+     */
+    protected function restoreTablesPayload(array $tablesPayload): array
+    {
+        $this->validateBackupPayload($tablesPayload);
 
         $restoredCounts = [];
 
         Schema::disableForeignKeyConstraints();
 
         try {
-            DB::transaction(function () use ($decoded, &$restoredCounts): void {
+            DB::transaction(function () use ($tablesPayload, &$restoredCounts): void {
                 foreach (array_reverse($this->tables) as $table) {
-                    if (Schema::hasTable($table) && array_key_exists($table, $decoded['tables'])) {
+                    if (Schema::hasTable($table) && array_key_exists($table, $tablesPayload)) {
                         DB::table($table)->delete();
                     }
                 }
 
                 foreach ($this->tables as $table) {
-                    if (! Schema::hasTable($table) || ! isset($decoded['tables'][$table]) || ! is_array($decoded['tables'][$table])) {
+                    if (! Schema::hasTable($table) || ! isset($tablesPayload[$table]) || ! is_array($tablesPayload[$table])) {
                         continue;
                     }
 
-                    $rows = $decoded['tables'][$table];
+                    $rows = $tablesPayload[$table];
                     foreach (array_chunk($rows, 200) as $chunk) {
                         DB::table($table)->insert($chunk);
                     }

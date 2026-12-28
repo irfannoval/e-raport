@@ -303,6 +303,32 @@ class SecurityStage1Test extends TestCase
         $this->assertSame(2, Santri::count());
     }
 
+    public function test_backup_service_exports_and_restores_excel_round_trip(): void
+    {
+        $this->seedAcademicFixture();
+        $service = app(BackupService::class);
+
+        $tmpPath = tempnam(sys_get_temp_dir(), 'bak_test_') . '.xlsx';
+        try {
+            $service->exportExcel($tmpPath);
+            $this->assertFileExists($tmpPath);
+            $this->assertGreaterThan(1000, filesize($tmpPath));
+
+            // Delete a record via wipe? No, restore directly from exported xlsx and confirm count matches
+            Santri::where('no_induk', 'B001')->first()?->deletePermanently();
+            $this->assertSame(1, Santri::count());
+
+            $counts = $service->restoreFromExcel($tmpPath);
+            $this->assertArrayHasKey('santri', $counts);
+            $this->assertSame(2, $counts['santri']);
+            $this->assertSame(2, Santri::count());
+            $this->assertDatabaseHas('santri', ['no_induk' => 'B001', 'nama' => 'Santri B']);
+            $this->assertDatabaseHas('pengajar_mapel', ['id' => 1]);
+        } finally {
+            @unlink($tmpPath);
+        }
+    }
+
     public function test_demo_user_seeder_does_not_run_in_production(): void
     {
         $this->app->detectEnvironment(fn () => 'production');
