@@ -28,10 +28,28 @@ class RaporPdfService
 
     public function renderPdfForKelas(Kelas $kelas): string
     {
-        $anggotaList = AnggotaKelas::with(['santri.waliSantri', 'kelas.tahunAjaran', 'kelas.waliKelas'])
+        $anggotaList = AnggotaKelas::with([
+            'santri.waliSantri',
+            'kelas.tahunAjaran',
+            'kelas.waliKelas',
+            'rapor.nilai.komponen.kelompokNilai',
+            'rapor.periode',
+        ])
             ->where('kelas_id', $kelas->id)
             ->orderBy('id')
             ->get();
+
+        // Hitung peringkat sekali per kelas per periode lalu pakai ulang untuk semua santri
+        $rankingCache = [];
+        $periodes = Periode::where('tahun_ajaran_id', $kelas->tahun_ajaran_id)
+            ->orderBy('tanggal_mulai')
+            ->orderBy('id')
+            ->take(2)
+            ->get();
+
+        foreach ($periodes as $periode) {
+            $rankingCache["{$kelas->id}:{$periode->id}"] = $this->calculator->hitungSemuaPeringkatKelas($kelas->id, $periode->id);
+        }
 
         $mpdf = $this->makeMpdf(null);
 
@@ -40,7 +58,7 @@ class RaporPdfService
                 $mpdf->AddPage();
             }
 
-            $data = $this->prepareViewData($anggota);
+            $data = $this->prepareViewData($anggota, false, $rankingCache);
             $mpdf->SetWatermarkText($data['has_draf'] ? 'مسودة / DRAF' : '');
             $mpdf->showWatermarkText = $data['has_draf'];
 
@@ -58,7 +76,10 @@ class RaporPdfService
         return view('pdf.rapor', $data)->render();
     }
 
-    public function prepareViewData(AnggotaKelas $anggotaKelas, bool $onlyFinal = false): array
+    /**
+     * @param  array<string, array{total_santri: int, ranks: array<int, int|null>}>|null  $rankingCache
+     */
+    public function prepareViewData(AnggotaKelas $anggotaKelas, bool $onlyFinal = false, ?array $rankingCache = null): array
     {
         $anggotaKelas->loadMissing([
             'santri.waliSantri',
@@ -104,8 +125,25 @@ class RaporPdfService
 
         $ringkasan1 = $rapor1 ? $this->calculator->hitungRingkasanRapor($rapor1) : null;
         $ringkasan2 = $rapor2 ? $this->calculator->hitungRingkasanRapor($rapor2) : null;
-        $rank1 = $rapor1 ? $this->calculator->hitungPeringkatKelas($rapor1) : null;
-        $rank2 = $rapor2 ? $this->calculator->hitungPeringkatKelas($rapor2) : null;
+
+        $resolveRank = function (?Rapor $rapor) use ($rankingCache, $anggotaKelas): ?array {
+            if (! $rapor) {
+                return null;
+            }
+
+            $key = "{$anggotaKelas->kelas_id}:{$rapor->periode_id}";
+            if ($rankingCache !== null && isset($rankingCache[$key])) {
+                return [
+                    'peringkat' => $rankingCache[$key]['ranks'][$rapor->id] ?? null,
+                    'total_santri' => $rankingCache[$key]['total_santri'],
+                ];
+            }
+
+            return $this->calculator->hitungPeringkatKelas($rapor);
+        };
+
+        $rank1 = $resolveRank($rapor1);
+        $rank2 = $resolveRank($rapor2);
 
         $hasDraf = ! $onlyFinal && (
             ($rapor1 && $rapor1->status !== StatusRapor::Final)

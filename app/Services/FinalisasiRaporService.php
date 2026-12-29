@@ -23,6 +23,14 @@ class FinalisasiRaporService
      */
     public function finalisasiKelas(Kelas $kelas, Periode $periode): array
     {
+        if ($periode->tahun_ajaran_id !== $kelas->tahun_ajaran_id) {
+            return [
+                'ok' => false,
+                'message' => 'Periode tidak sesuai dengan tahun ajaran kelas yang dipilih.',
+                'kekurangan' => [],
+            ];
+        }
+
         $anggotaList = AnggotaKelas::with('santri')
             ->where('kelas_id', $kelas->id)
             ->get();

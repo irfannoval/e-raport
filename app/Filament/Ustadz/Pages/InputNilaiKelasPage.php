@@ -56,17 +56,35 @@ class InputNilaiKelasPage extends Page
 
     public function mount(): void
     {
-        $this->periodeId = Periode::aktif()?->id ?? $this->periodeList->first()?->id;
-
         $firstKelas = $this->kelasList->first();
         if ($firstKelas) {
             $this->kelasId = $firstKelas->id;
+            $this->syncPeriodeForKelas($firstKelas);
             $firstAnggota = $this->anggotaList->first();
             if ($firstAnggota) {
                 $this->anggotaId = $firstAnggota->id;
                 $this->loadRaporData();
             }
         }
+    }
+
+    protected function syncPeriodeForKelas(?Kelas $kelas): void
+    {
+        if (! $kelas) {
+            $this->periodeId = null;
+
+            return;
+        }
+
+        if ($this->periodeId && Periode::where('id', $this->periodeId)->where('tahun_ajaran_id', $kelas->tahun_ajaran_id)->exists()) {
+            return;
+        }
+
+        $this->periodeId = Periode::where('tahun_ajaran_id', $kelas->tahun_ajaran_id)
+            ->orderByDesc('is_aktif')
+            ->orderBy('tanggal_mulai')
+            ->orderBy('id')
+            ->value('id');
     }
 
     public function getKelasListProperty()
@@ -84,7 +102,17 @@ class InputNilaiKelasPage extends Page
 
     public function getPeriodeListProperty()
     {
-        return Periode::with('tahunAjaran')->orderByDesc('is_aktif')->orderByDesc('id')->get();
+        $kelas = $this->kelasId ? $this->authorizedKelas($this->kelasId) : null;
+        if (! $kelas) {
+            return collect();
+        }
+
+        return Periode::with('tahunAjaran')
+            ->where('tahun_ajaran_id', $kelas->tahun_ajaran_id)
+            ->orderByDesc('is_aktif')
+            ->orderBy('tanggal_mulai')
+            ->orderBy('id')
+            ->get();
     }
 
     public function getAnggotaListProperty()
@@ -145,6 +173,8 @@ class InputNilaiKelasPage extends Page
 
     public function updatedKelasId(): void
     {
+        $kelas = $this->authorizedKelas($this->kelasId);
+        $this->syncPeriodeForKelas($kelas);
         $this->anggotaId = $this->anggotaList->first()?->id;
         $this->loadRaporData();
     }
@@ -195,6 +225,14 @@ class InputNilaiKelasPage extends Page
         $kelas = $this->authorizedKelas($this->kelasId);
         $anggota = $this->authorizedAnggota($this->anggotaId, $kelas);
         if (! $anggota) {
+            return;
+        }
+
+        $periodeValid = Periode::where('id', $this->periodeId)
+            ->where('tahun_ajaran_id', $kelas->tahun_ajaran_id)
+            ->exists();
+
+        if (! $periodeValid) {
             return;
         }
 
@@ -250,6 +288,12 @@ class InputNilaiKelasPage extends Page
         $periode = Periode::find($this->periodeId);
         if (! $periode) {
             Notification::make()->title('Periode tidak valid.')->danger()->send();
+
+            return;
+        }
+
+        if ($periode->tahun_ajaran_id !== $kelas->tahun_ajaran_id) {
+            Notification::make()->title('Periode tidak sesuai dengan tahun ajaran kelas yang dipilih.')->danger()->send();
 
             return;
         }
@@ -358,6 +402,12 @@ class InputNilaiKelasPage extends Page
         $periode = Periode::find($this->periodeId);
         if (! $periode) {
             Notification::make()->title('Periode tidak valid.')->danger()->send();
+
+            return;
+        }
+
+        if ($periode->tahun_ajaran_id !== $kelas->tahun_ajaran_id) {
+            Notification::make()->title('Periode tidak sesuai dengan tahun ajaran kelas yang dipilih.')->danger()->send();
 
             return;
         }

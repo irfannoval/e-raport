@@ -68,15 +68,13 @@ class RaporCalculatorService
         ];
     }
 
-    public function hitungPeringkatKelas(Rapor $rapor): array
+    /**
+     * Compute rankings for all rapors in a given class & period once.
+     *
+     * @return array{total_santri: int, ranks: array<int, int|null>}
+     */
+    public function hitungSemuaPeringkatKelas(int $kelasId, int $periodeId): array
     {
-        $kelasId = $rapor->anggotaKelas?->kelas_id;
-        $periodeId = $rapor->periode_id;
-
-        if (! $kelasId || ! $periodeId) {
-            return ['peringkat' => null, 'total_santri' => 0];
-        }
-
         $raporKelas = Rapor::with(['nilai.komponen.kelompokNilai', 'anggotaKelas.kelas'])
             ->where('periode_id', $periodeId)
             ->whereHas('anggotaKelas', fn ($q) => $q->where('kelas_id', $kelasId))
@@ -100,27 +98,42 @@ class RaporCalculatorService
             return $b['jumlah_rata'] <=> $a['jumlah_rata'];
         })->values();
 
-        $rank = null;
+        $ranks = [];
         $prevScore = null;
         $currentRank = 0;
 
         foreach ($scores as $idx => $item) {
             if ($item['rata_akhir'] < 0) {
+                $ranks[$item['rapor_id']] = null;
                 continue;
             }
             if ($prevScore === null || $item['rata_akhir'] !== $prevScore['rata_akhir'] || $item['jumlah_rata'] !== $prevScore['jumlah_rata']) {
                 $currentRank = $idx + 1;
             }
             $prevScore = $item;
-            if ($item['rapor_id'] === $rapor->id) {
-                $rank = $currentRank;
-                break;
-            }
+            $ranks[$item['rapor_id']] = $currentRank;
         }
 
         return [
-            'peringkat' => $rank,
             'total_santri' => $totalSantri,
+            'ranks' => $ranks,
+        ];
+    }
+
+    public function hitungPeringkatKelas(Rapor $rapor): array
+    {
+        $kelasId = $rapor->anggotaKelas?->kelas_id;
+        $periodeId = $rapor->periode_id;
+
+        if (! $kelasId || ! $periodeId) {
+            return ['peringkat' => null, 'total_santri' => 0];
+        }
+
+        $table = $this->hitungSemuaPeringkatKelas($kelasId, $periodeId);
+
+        return [
+            'peringkat' => $table['ranks'][$rapor->id] ?? null,
+            'total_santri' => $table['total_santri'],
         ];
     }
 

@@ -44,13 +44,38 @@ class InputNilaiMapelPage extends Page
 
     public function mount(): void
     {
-        $this->periodeId = Periode::aktif()?->id ?? $this->periodeList->first()?->id;
-
         $first = $this->assignmentList->first();
         if ($first) {
             $this->assignmentId = $first->id;
+            $this->syncPeriodeForAssignment($first);
             $this->loadGrid();
         }
+    }
+
+    protected function syncPeriodeForAssignment(?PengajarMapel $assignment): void
+    {
+        if (! $assignment) {
+            $this->periodeId = null;
+
+            return;
+        }
+
+        $taId = $assignment->kelas?->tahun_ajaran_id;
+        if (! $taId) {
+            $this->periodeId = null;
+
+            return;
+        }
+
+        if ($this->periodeId && Periode::where('id', $this->periodeId)->where('tahun_ajaran_id', $taId)->exists()) {
+            return;
+        }
+
+        $this->periodeId = Periode::where('tahun_ajaran_id', $taId)
+            ->orderByDesc('is_aktif')
+            ->orderBy('tanggal_mulai')
+            ->orderBy('id')
+            ->value('id');
     }
 
     public function getSelectedAssignmentProperty(): ?PengajarMapel
@@ -85,11 +110,22 @@ class InputNilaiMapelPage extends Page
 
     public function getPeriodeListProperty()
     {
-        return Periode::with('tahunAjaran')->orderByDesc('is_aktif')->orderByDesc('id')->get();
+        $taId = $this->selectedAssignment?->kelas?->tahun_ajaran_id;
+        if (! $taId) {
+            return collect();
+        }
+
+        return Periode::with('tahunAjaran')
+            ->where('tahun_ajaran_id', $taId)
+            ->orderByDesc('is_aktif')
+            ->orderBy('tanggal_mulai')
+            ->orderBy('id')
+            ->get();
     }
 
     public function updatedAssignmentId(): void
     {
+        $this->syncPeriodeForAssignment($this->selectedAssignment);
         $this->loadGrid();
     }
 
@@ -109,6 +145,14 @@ class InputNilaiMapelPage extends Page
         $assignment = $this->selectedAssignment;
 
         if (! $assignment) {
+            return;
+        }
+
+        $periodeValid = Periode::where('id', $this->periodeId)
+            ->where('tahun_ajaran_id', $assignment->kelas->tahun_ajaran_id)
+            ->exists();
+
+        if (! $periodeValid) {
             return;
         }
 
@@ -152,7 +196,7 @@ class InputNilaiMapelPage extends Page
             return;
         }
 
-        $assignment = PengajarMapel::with('komponen.kelompokNilai')
+        $assignment = PengajarMapel::with(['kelas', 'komponen.kelompokNilai'])
             ->where('id', $this->assignmentId)
             ->where('ustadz_id', $ustadz->id)
             ->first();
@@ -166,6 +210,12 @@ class InputNilaiMapelPage extends Page
         $periode = Periode::find($this->periodeId);
         if (! $periode) {
             Notification::make()->title('Periode tidak valid.')->danger()->send();
+
+            return;
+        }
+
+        if ($periode->tahun_ajaran_id !== $assignment->kelas->tahun_ajaran_id) {
+            Notification::make()->title('Periode tidak sesuai dengan tahun ajaran kelas yang dipilih.')->danger()->send();
 
             return;
         }
