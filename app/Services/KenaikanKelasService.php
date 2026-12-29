@@ -152,18 +152,31 @@ class KenaikanKelasService
                         throw new RuntimeException("Tahun ajaran berikutnya setelah {$anggota->kelas->tahunAjaran->nama} belum tersedia. Buat tahun ajaran berikutnya terlebih dahulu.");
                     }
 
-                    $targetKelasId = $item['kelas_tujuan_id'] ?? $defaultKelasTujuanId;
-                    if (! $targetKelasId) {
-                        throw new RuntimeException("Keputusan {$keputusan->label()} untuk {$santri->nama} wajib memilih kelas tujuan.");
-                    }
+                    if ($keputusan === KeputusanKenaikan::Tinggal) {
+                        $targetKelas = Kelas::with('tahunAjaran')
+                            ->where('tahun_ajaran_id', $nextTa->id)
+                            ->where('tingkat', $anggota->kelas->tingkat)
+                            ->orderByRaw('CASE WHEN nama = ? THEN 0 ELSE 1 END', [$anggota->kelas->nama])
+                            ->orderBy('nama')
+                            ->first();
 
-                    $targetKelas = Kelas::with('tahunAjaran')->find($targetKelasId);
-                    if (! $targetKelas) {
-                        throw new RuntimeException("Kelas tujuan tidak ditemukan untuk {$santri->nama}.");
-                    }
+                        if (! $targetKelas) {
+                            throw new RuntimeException("Kelas tinggal untuk {$santri->nama} dengan tingkat {$anggota->kelas->tingkat} pada tahun ajaran {$nextTa->nama} belum tersedia.");
+                        }
+                    } else {
+                        $targetKelasId = $item['kelas_tujuan_id'] ?? $defaultKelasTujuanId;
+                        if (! $targetKelasId) {
+                            throw new RuntimeException("Keputusan {$keputusan->label()} untuk {$santri->nama} wajib memilih kelas tujuan.");
+                        }
 
-                    if ($targetKelas->tahun_ajaran_id !== $nextTa->id) {
-                        throw new RuntimeException("Kelas tujuan untuk {$santri->nama} harus berada di tahun ajaran berikutnya ({$nextTa->nama}), bukan {$targetKelas->tahunAjaran->nama}.");
+                        $targetKelas = Kelas::with('tahunAjaran')->find($targetKelasId);
+                        if (! $targetKelas) {
+                            throw new RuntimeException("Kelas tujuan tidak ditemukan untuk {$santri->nama}.");
+                        }
+
+                        if ($targetKelas->tahun_ajaran_id !== $nextTa->id) {
+                            throw new RuntimeException("Kelas tujuan untuk {$santri->nama} harus berada di tahun ajaran berikutnya ({$nextTa->nama}), bukan {$targetKelas->tahunAjaran->nama}.");
+                        }
                     }
 
                     $existingTargetTa = AnggotaKelas::with('kelas')

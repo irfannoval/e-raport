@@ -128,7 +128,7 @@ class KenaikanKelasPage extends Page
                 'no_induk' => $a->santri->no_induk,
                 'nama' => $a->santri->nama,
                 'keputusan' => $a->keputusan?->value ?? 'naik',
-                'kelas_tujuan_id' => $this->kelasTujuanId,
+                'kelas_tujuan_id' => null,
                 's2_final' => $s2Final,
             ];
         }
