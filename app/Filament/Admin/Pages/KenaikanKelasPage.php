@@ -28,12 +28,12 @@ class KenaikanKelasPage extends Page
 
     public static function canAccess(): bool
     {
-        return false;
+        return true;
     }
 
     public static function shouldRegisterNavigation(): bool
     {
-        return false;
+        return true;
     }
 
     public ?int $kelasAsalId = null;
@@ -73,6 +73,25 @@ class KenaikanKelasPage extends Page
 
     public function proses(): void
     {
-        Notification::make()->title('Kenaikan kelas hanya dapat diproses oleh Wali Kelas.')->danger()->send();
+        if (empty($this->rows)) {
+            Notification::make()->title('Pilih kelas asal terlebih dahulu.')->warning()->send();
+
+            return;
+        }
+
+        try {
+            $summary = app(KenaikanKelasService::class)->proses($this->rows, $this->kelasTujuanId, $this->kelasAsalId);
+        } catch (\RuntimeException $e) {
+            Notification::make()->title($e->getMessage())->danger()->send();
+
+            return;
+        }
+
+        Notification::make()
+            ->title("Selesai: Naik {$summary['naik']}, Tinggal {$summary['tinggal']}, Lulus {$summary['lulus']}, Keluar {$summary['keluar']}.")
+            ->success()
+            ->send();
+
+        $this->updatedKelasAsalId();
     }
 }

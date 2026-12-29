@@ -120,21 +120,21 @@ class AccessControlStage2Test extends TestCase
         $this->assertDatabaseHas('anggota_kelas', ['kelas_id' => $f['kelasA']->id, 'santri_id' => $newSantri->id]);
     }
 
-    public function test_admin_cannot_create_santri_or_manage_anggota_kelas_or_promote(): void
+    public function test_admin_has_full_access_to_santri_anggota_kelas_and_promotion(): void
     {
         $f = $this->fixture();
         $this->actingAs($f['admin']);
 
-        $this->assertFalse(SantriResource::canCreate());
-        $this->assertFalse(CreateSantri::canAccess());
-        $this->assertFalse(KenaikanKelasPage::canAccess());
-        $this->assertFalse(KenaikanKelasPage::shouldRegisterNavigation());
+        $this->assertTrue(SantriResource::canCreate());
+        $this->assertTrue(CreateSantri::canAccess());
+        $this->assertTrue(KenaikanKelasPage::canAccess());
+        $this->assertTrue(KenaikanKelasPage::shouldRegisterNavigation());
 
-        $this->get('/admin/santris/create')->assertNotFound();
-        $this->get('/admin/kenaikan-kelas-page')->assertForbidden();
+        $this->get('/admin/santris/create')->assertOk();
+        $this->get('/admin/kenaikan-kelas-page')->assertOk();
 
         $rm = new AnggotaKelasRelationManager();
-        $this->assertFalse($rm->canCreate());
+        $this->assertTrue($rm->canCreate());
     }
 
     public function test_kenaikan_kelas_requires_semester_2_rapor_final(): void
