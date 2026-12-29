@@ -8,11 +8,13 @@ use App\Enums\KeputusanKenaikan;
 use App\Enums\StatusRapor;
 use App\Enums\StatusSantri;
 use App\Enums\UserRole;
+use App\Filament\Admin\Pages\KenaikanKelasPage;
 use App\Filament\Admin\Resources\TahunAjaranResource\Pages\CreateTahunAjaran;
 use App\Filament\Admin\Resources\UstadzResource\Pages\CreateUstadz;
 use App\Filament\Admin\Resources\UstadzResource\Pages\EditUstadz;
 use App\Filament\Admin\Resources\WaliSantriResource\Pages\CreateWaliSantri;
 use App\Filament\Admin\Resources\WaliSantriResource\Pages\EditWaliSantri;
+use App\Filament\Ustadz\Pages\KenaikanKelasUstadzPage;
 use App\Models\AnggotaKelas;
 use App\Models\Kelas;
 use App\Models\KelompokNilai;
@@ -114,12 +116,12 @@ class FourFixesTest extends TestCase
             $this->assertStringContainsString('2027/2028', $e->getMessage());
         }
 
-        // Same year (2026/2027 -> 2026/2027) for Tinggal must be rejected
+        // Same year (2026/2027 -> 2026/2027) for Naik must be rejected
         try {
             $service->proses([
-                ['anggota_id' => $f['anggota26']->id, 'keputusan' => KeputusanKenaikan::Tinggal->value],
+                ['anggota_id' => $f['anggota26']->id, 'keputusan' => KeputusanKenaikan::Naik->value],
             ], $f['kelas26']->id);
-            $this->fail('Expected exception when Tinggal target is same year');
+            $this->fail('Expected exception when Naik target is same year');
         } catch (RuntimeException $e) {
             $this->assertStringContainsString('2027/2028', $e->getMessage());
         }
@@ -136,14 +138,15 @@ class FourFixesTest extends TestCase
         $f = $this->baseFixture();
         $service = app(KenaikanKelasService::class);
 
-        // Tinggal without target class rejected
+        // Tinggal when no class with same tingkat (1 MDW) exists in next TA must be rejected with clear message
         try {
             $service->proses([
                 ['anggota_id' => $f['anggota26']->id, 'keputusan' => KeputusanKenaikan::Tinggal->value],
             ], null);
-            $this->fail('Expected exception for Tinggal without target class');
+            $this->fail('Expected exception for Tinggal when same tingkat class missing in next TA');
         } catch (RuntimeException $e) {
-            $this->assertStringContainsString('wajib memilih kelas tujuan', $e->getMessage());
+            $this->assertStringContainsString('tingkat 1 MDW', $e->getMessage());
+            $this->assertStringContainsString('2027/2028', $e->getMessage());
         }
 
         // Delete TA 2027 & 2028 so no next year exists
@@ -414,5 +417,75 @@ class FourFixesTest extends TestCase
 
         $this->assertDatabaseHas('periode', ['tahun_ajaran_id' => $ta->id, 'nama' => 'Semester 1']);
         $this->assertDatabaseHas('periode', ['tahun_ajaran_id' => $ta->id, 'nama' => 'Semester 2']);
+    }
+
+    public function test_mixed_naik_and_tinggal_respects_changed_dropdown_and_same_tingkat(): void
+    {
+        $f = $this->baseFixture();
+
+        // Add same-tingkat classes in 2027/2028 (one with different name, one with exact same name "1 MDW")
+        Kelas::create(['tahun_ajaran_id' => $f['ta2027']->id, 'nama' => '1 MDW B', 'tingkat' => '1 MDW']);
+        $kelas27Same = Kelas::create(['tahun_ajaran_id' => $f['ta2027']->id, 'nama' => '1 MDW', 'tingkat' => '1 MDW']);
+
+        // Second student in 2026/2027 · 1 MDW who will stay back (Tinggal)
+        $santriTinggal = Santri::create([
+            'no_induk' => 'S002',
+            'nama' => 'Budi Tinggal',
+            'jenis_kelamin' => JenisKelamin::LakiLaki,
+            'status' => StatusSantri::Aktif,
+        ]);
+        $anggotaTinggal = AnggotaKelas::create(['kelas_id' => $f['kelas26']->id, 'santri_id' => $santriTinggal->id]);
+        Rapor::create([
+            'anggota_kelas_id' => $anggotaTinggal->id,
+            'periode_id' => $f['p2_26']->id,
+            'status' => StatusRapor::Final,
+            'difinalisasi_pada' => now(),
+        ]);
+
+        // Set wali kelas for Ustadz page test
+        $userWali = User::create([
+            'name' => 'Wali 1 MDW',
+            'username' => 'wali_1mdw',
+            'password' => Hash::make('password123'),
+            'role' => UserRole::Ustadz,
+            'is_active' => true,
+        ]);
+        $ustadzWali = Ustadz::create(['user_id' => $userWali->id, 'nama' => 'Ustadz Wali', 'jabatan' => 'Wali Kelas']);
+        $f['kelas26']->update(['wali_kelas_id' => $ustadzWali->id]);
+
+        // 1) Admin page: load rows (auto-suggests kelas27A "2 MDW"), THEN change dropdown to kelas27B "2 MDW B"
+        $this->actingAs($f['admin']);
+        Livewire::test(KenaikanKelasPage::class)
+            ->set('kelasAsalId', $f['kelas26']->id)
+            ->assertSet('kelasTujuanId', $f['kelas27A']->id)
+            ->set('kelasTujuanId', $f['kelas27B']->id)
+            ->set('rows.0.keputusan', KeputusanKenaikan::Naik->value)
+            ->set('rows.1.keputusan', KeputusanKenaikan::Tinggal->value)
+            ->call('proses');
+
+        // Naik MUST follow changed dropdown (kelas27B "2 MDW B", NOT auto-suggested kelas27A)
+        $this->assertDatabaseHas('anggota_kelas', ['kelas_id' => $f['kelas27B']->id, 'santri_id' => $f['santri']->id]);
+        $this->assertDatabaseMissing('anggota_kelas', ['kelas_id' => $f['kelas27A']->id, 'santri_id' => $f['santri']->id]);
+        $this->assertSame(KeputusanKenaikan::Naik, $f['anggota26']->fresh()->keputusan);
+
+        // Tinggal MUST go to exact same name & tingkat ("1 MDW" in 2027/2028), NOT upper class
+        $this->assertDatabaseHas('anggota_kelas', ['kelas_id' => $kelas27Same->id, 'santri_id' => $santriTinggal->id]);
+        $this->assertDatabaseMissing('anggota_kelas', ['kelas_id' => $f['kelas27B']->id, 'santri_id' => $santriTinggal->id]);
+        $this->assertDatabaseMissing('anggota_kelas', ['kelas_id' => $f['kelas27A']->id, 'santri_id' => $santriTinggal->id]);
+        $this->assertSame(KeputusanKenaikan::Tinggal, $anggotaTinggal->fresh()->keputusan);
+
+        // 2) Ustadz page: re-run switching Naik dropdown back to kelas27A "2 MDW"
+        $this->actingAs($userWali);
+        Livewire::test(KenaikanKelasUstadzPage::class)
+            ->assertSet('kelasTujuanId', $f['kelas27A']->id)
+            ->set('kelasTujuanId', $f['kelas27B']->id)
+            ->set('kelasTujuanId', $f['kelas27A']->id)
+            ->set('rows.0.keputusan', KeputusanKenaikan::Naik->value)
+            ->set('rows.1.keputusan', KeputusanKenaikan::Tinggal->value)
+            ->call('proses');
+
+        $this->assertDatabaseHas('anggota_kelas', ['kelas_id' => $f['kelas27A']->id, 'santri_id' => $f['santri']->id]);
+        $this->assertDatabaseMissing('anggota_kelas', ['kelas_id' => $f['kelas27B']->id, 'santri_id' => $f['santri']->id]);
+        $this->assertDatabaseHas('anggota_kelas', ['kelas_id' => $kelas27Same->id, 'santri_id' => $santriTinggal->id]);
     }
 }
