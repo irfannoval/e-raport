@@ -57,4 +57,4 @@ php artisan view:cache
 
 PORT_TO_USE="${PORT:-8080}"
 echo "==> Menjalankan server E-Rapor Pesantren di 0.0.0.0:${PORT_TO_USE}..."
-exec php -S "0.0.0.0:${PORT_TO_USE}" -t public public/index.php
+exec php artisan serve --host=0.0.0.0 --port="${PORT_TO_USE}" --no-reload
