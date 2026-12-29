@@ -7,6 +7,7 @@ use App\Filament\Admin\Resources\UstadzResource;
 use App\Models\User;
 use Filament\Resources\Pages\CreateRecord;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\ValidationException;
 
 class CreateUstadz extends CreateRecord
 {
@@ -20,7 +21,13 @@ class CreateUstadz extends CreateRecord
 
         unset($data['account_username'], $data['account_password'], $data['account_is_active']);
 
-        if ($username !== '' && $password !== '') {
+        if ($username !== '') {
+            if ($password === '' || strlen($password) < 8) {
+                throw ValidationException::withMessages([
+                    'data.account_password' => 'Kata sandi minimal 8 karakter.',
+                ]);
+            }
+
             $user = User::create([
                 'name' => $data['nama'],
                 'username' => $username,

@@ -62,7 +62,16 @@ class KenaikanKelasUstadzPage extends Page
 
     public function getKelasTujuanListProperty()
     {
-        return Kelas::with('tahunAjaran')->orderByDesc('tahun_ajaran_id')->orderBy('nama')->get();
+        if (! $this->kelasAsalId) {
+            return collect();
+        }
+
+        $kelasAsal = Kelas::with('tahunAjaran')->find($this->kelasAsalId);
+        if (! $kelasAsal) {
+            return collect();
+        }
+
+        return app(KenaikanKelasService::class)->getKelasTujuanOptionsFor($kelasAsal);
     }
 
     public function updatedKelasAsalId(): void

@@ -50,6 +50,8 @@ class SecurityStage1Test extends TestCase
         $kelompok = KelompokNilai::create(['nama' => 'Mapel', 'jenis_isian' => JenisIsian::Angka, 'urutan' => 1]);
         $mapel = Komponen::create(['kelompok_nilai_id' => $kelompok->id, 'nama' => 'Tauhid', 'nama_arab' => 'التوحيد', 'urutan' => 1, 'is_aktif' => true]);
 
+        $userAdmin = User::create(['name' => 'Admin Test', 'username' => 'admin_test', 'password' => Hash::make('secret123'), 'role' => UserRole::Admin, 'is_active' => true]);
+
         $userWaliA = User::create(['name' => 'Wali Kelas A', 'username' => 'walia', 'password' => Hash::make('secret'), 'role' => UserRole::Ustadz, 'is_active' => true]);
         $ustadzA = Ustadz::create(['user_id' => $userWaliA->id, 'nama' => 'Ustadz A', 'jabatan' => 'Wali Kelas']);
 
@@ -273,23 +275,22 @@ class SecurityStage1Test extends TestCase
         }
         $this->assertSame(2, Santri::count());
 
-        // Unknown column must throw without deleting data
-        try {
-            $service->restoreFromJson(json_encode([
-                'app' => 'e-rapor-pesantren',
-                'tables' => ['santri' => [['kolom_palsu' => 'x']]],
-            ]));
-            $this->fail('Expected RuntimeException for unknown column');
-        } catch (RuntimeException $e) {
-            $this->assertStringContainsString('Kolom tidak dikenal', $e->getMessage());
-        }
-        $this->assertSame(2, Santri::count());
-
         // Valid export contains pengajar_mapel
         $json = $service->exportJson();
         $decoded = json_decode($json, true);
         $this->assertArrayHasKey('pengajar_mapel', $decoded['tables']);
         $this->assertCount(1, $decoded['tables']['pengajar_mapel']);
+
+        // Unknown column must throw without deleting data
+        $badCol = $decoded;
+        $badCol['tables']['santri'][0]['kolom_palsu'] = 'x';
+        try {
+            $service->restoreFromJson(json_encode($badCol));
+            $this->fail('Expected RuntimeException for unknown column');
+        } catch (RuntimeException $e) {
+            $this->assertStringContainsString('Kolom tidak dikenal', $e->getMessage());
+        }
+        $this->assertSame(2, Santri::count());
 
         // Mid-restore DB constraint failure (duplicate unique no_induk) must roll back cleanly
         $broken = $decoded;

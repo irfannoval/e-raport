@@ -48,6 +48,20 @@ class KenaikanKelasPage extends Page
         return Kelas::with('tahunAjaran')->orderByDesc('tahun_ajaran_id')->orderBy('nama')->get();
     }
 
+    public function getKelasTujuanListProperty()
+    {
+        if (! $this->kelasAsalId) {
+            return collect();
+        }
+
+        $kelasAsal = Kelas::with('tahunAjaran')->find($this->kelasAsalId);
+        if (! $kelasAsal) {
+            return collect();
+        }
+
+        return app(KenaikanKelasService::class)->getKelasTujuanOptionsFor($kelasAsal);
+    }
+
     public function updatedKelasAsalId(): void
     {
         $this->rows = [];

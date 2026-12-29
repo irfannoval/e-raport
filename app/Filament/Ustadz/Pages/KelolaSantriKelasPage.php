@@ -15,7 +15,7 @@ use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Livewire\WithFileUploads;
-use OpenSpout\Common\Entity\Row;
+use App\Support\SpreadsheetCellHelper;
 use OpenSpout\Reader\CSV\Reader as CsvReader;
 use OpenSpout\Reader\XLSX\Reader as XlsxReader;
 use OpenSpout\Writer\XLSX\Writer as XlsxWriter;
@@ -245,9 +245,9 @@ class KelolaSantriKelasPage extends Page
             $tmpPath = tempnam(sys_get_temp_dir(), 'tpl_') . '.xlsx';
             $writer = new XlsxWriter();
             $writer->openToFile($tmpPath);
-            $writer->addRow(Row::fromValues(['no_induk', 'nama', 'jenis_kelamin', 'tanggal_lahir']));
-            $writer->addRow(Row::fromValues(['2026001', 'Ahmad Fauzi', 'L', '2012-05-14']));
-            $writer->addRow(Row::fromValues(['2026002', 'Siti Aminah', 'P', '2013-02-20']));
+            $writer->addRow(SpreadsheetCellHelper::toSafeRow(['no_induk', 'nama', 'jenis_kelamin', 'tanggal_lahir']));
+            $writer->addRow(SpreadsheetCellHelper::toSafeRow(['2026001', 'Ahmad Fauzi', 'L', '2012-05-14']));
+            $writer->addRow(SpreadsheetCellHelper::toSafeRow(['2026002', 'Siti Aminah', 'P', '2013-02-20']));
             $writer->close();
 
             readfile($tmpPath);

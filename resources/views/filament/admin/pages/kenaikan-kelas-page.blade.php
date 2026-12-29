@@ -12,10 +12,10 @@
                     </select>
                 </div>
                 <div class="er-field">
-                    <label for="kelasTujuanId">Kelas Tujuan (Default untuk Naik/Tinggal)</label>
+                    <label for="kelasTujuanId">Kelas Tujuan (Tahun Ajaran Berikutnya)</label>
                     <select id="kelasTujuanId" wire:model="kelasTujuanId" class="er-select">
                         <option value="">-- Pilih Kelas Tujuan --</option>
-                        @foreach($this->kelasList as $kelas)
+                        @foreach($this->kelasTujuanList as $kelas)
                             <option value="{{ $kelas->id }}">{{ $kelas->tahunAjaran->nama }} · {{ $kelas->nama }} (Tingkat {{ $kelas->tingkat }})</option>
                         @endforeach
                     </select>

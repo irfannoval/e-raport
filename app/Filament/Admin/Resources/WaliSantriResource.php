@@ -48,7 +48,10 @@ class WaliSantriResource extends Resource
                 TextInput::make('account_password')
                     ->label('Password')
                     ->password()
-                    ->revealable(),
+                    ->revealable()
+                    ->nullable()
+                    ->minLength(8)
+                    ->helperText('Minimal 8 karakter. Wajib saat membuat akun baru; kosongkan saat edit jika tidak ingin mengubah.'),
                 Toggle::make('account_is_active')->label('Akun Aktif')->default(true),
             ])->columns(3),
         ]);
