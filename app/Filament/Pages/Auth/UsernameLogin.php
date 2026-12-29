@@ -25,7 +25,7 @@ class UsernameLogin extends Login
     protected function getUsernameFormComponent(): Component
     {
         return TextInput::make('username')
-            ->label('Username')
+            ->label('Nama Pengguna (Username)')
             ->required()
             ->autocomplete()
             ->autofocus()
