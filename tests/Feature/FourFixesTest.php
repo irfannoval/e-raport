@@ -8,6 +8,7 @@ use App\Enums\KeputusanKenaikan;
 use App\Enums\StatusRapor;
 use App\Enums\StatusSantri;
 use App\Enums\UserRole;
+use App\Filament\Admin\Resources\TahunAjaranResource\Pages\CreateTahunAjaran;
 use App\Filament\Admin\Resources\UstadzResource\Pages\CreateUstadz;
 use App\Filament\Admin\Resources\UstadzResource\Pages\EditUstadz;
 use App\Filament\Admin\Resources\WaliSantriResource\Pages\CreateWaliSantri;
@@ -388,5 +389,30 @@ class FourFixesTest extends TestCase
             ->call('save')
             ->assertHasNoFormErrors();
         $this->assertSame($waliHash, $wali->user->fresh()->password);
+    }
+
+    public function test_creating_tahun_ajaran_auto_creates_standard_classes_and_semesters(): void
+    {
+        $f = $this->baseFixture();
+        $this->actingAs($f['admin']);
+
+        Livewire::test(CreateTahunAjaran::class)
+            ->fillForm(['nama' => '2029/2030'])
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $ta = TahunAjaran::where('nama', '2029/2030')->firstOrFail();
+
+        $this->assertSame(6, Kelas::where('tahun_ajaran_id', $ta->id)->count());
+        foreach (['1 MDW', '2 MDW', '3 MDW', '1 MDU', '2 MDU', '3 MDU'] as $namaKelas) {
+            $this->assertDatabaseHas('kelas', [
+                'tahun_ajaran_id' => $ta->id,
+                'nama' => $namaKelas,
+                'tingkat' => $namaKelas,
+            ]);
+        }
+
+        $this->assertDatabaseHas('periode', ['tahun_ajaran_id' => $ta->id, 'nama' => 'Semester 1']);
+        $this->assertDatabaseHas('periode', ['tahun_ajaran_id' => $ta->id, 'nama' => 'Semester 2']);
     }
 }

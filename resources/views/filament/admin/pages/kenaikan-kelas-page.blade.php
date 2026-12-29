@@ -1,6 +1,17 @@
 <x-filament-panels::page>
     <div class="er-stack">
         <div class="er-card">
+            <div class="er-card-header" style="margin-bottom: 0.75rem;">
+                <div>
+                    <h3 class="er-card-title">Cara Menaikkan Kelas Santri</h3>
+                    <p class="er-card-subtitle">
+                        1) Pastikan rapor <strong>Semester 2</strong> santri sudah <strong>Final</strong>. &nbsp;
+                        2) Pastikan <strong>Tahun Ajaran berikutnya</strong> dan <strong>Kelas tujuan</strong> sudah dibuat. &nbsp;
+                        3) Pilih <strong>Kelas Tujuan</strong>, tentukan keputusan tiap santri, lalu klik <strong>Proses Kenaikan Kelas</strong>.
+                    </p>
+                </div>
+            </div>
+
             <div class="er-grid-2">
                 <div class="er-field">
                     <label for="kelasAsalId">Kelas Asal</label>
@@ -12,16 +23,44 @@
                     </select>
                 </div>
                 <div class="er-field">
-                    <label for="kelasTujuanId">Kelas Tujuan (Tahun Ajaran Berikutnya)</label>
-                    <select id="kelasTujuanId" wire:model="kelasTujuanId" class="er-select">
-                        <option value="">-- Pilih Kelas Tujuan --</option>
+                    <label for="kelasTujuanId">Kelas Tujuan (Wajib untuk Naik / Tinggal)</label>
+                    <select id="kelasTujuanId" wire:model="kelasTujuanId" class="er-select" @disabled($this->kelasTujuanList->isEmpty())>
+                        <option value="">
+                            @if(!$kelasAsalId)
+                                -- Pilih kelas asal dulu --
+                            @elseif(!$hasNextTahunAjaran)
+                                -- Tahun ajaran berikutnya belum dibuat --
+                            @elseif($this->kelasTujuanList->isEmpty())
+                                -- Belum ada kelas di tahun ajaran {{ $nextTahunAjaranNama }} --
+                            @else
+                                -- Pilih Kelas Tujuan ({{ $nextTahunAjaranNama }}) --
+                            @endif
+                        </option>
                         @foreach($this->kelasTujuanList as $kelas)
                             <option value="{{ $kelas->id }}">{{ $kelas->tahunAjaran->nama }} · {{ $kelas->nama }} (Tingkat {{ $kelas->tingkat }})</option>
                         @endforeach
                     </select>
+                    @if($kelasAsalId && !$hasNextTahunAjaran)
+                        <p class="er-text-danger" style="font-size: 0.8rem; margin: 0.4rem 0 0;">
+                            Tahun ajaran berikutnya belum ada. Tambahkan di menu <strong>Data Master → Tahun Ajaran</strong> dan buat kelas tujuannya terlebih dahulu.
+                        </p>
+                    @elseif($kelasAsalId && $hasNextTahunAjaran && $this->kelasTujuanList->isEmpty())
+                        <p class="er-text-danger" style="font-size: 0.8rem; margin: 0.4rem 0 0;">
+                            Tahun ajaran <strong>{{ $nextTahunAjaranNama }}</strong> sudah ada, tetapi belum memiliki kelas. Buat kelas tujuan di menu <strong>Data Master → Kelas</strong>.
+                        </p>
+                    @endif
                 </div>
             </div>
         </div>
+
+        @if($kelasAsalId && !$hasSemester2)
+            <div class="er-card" style="border-color: #f59e0b;">
+                <span class="er-badge er-badge-warning">Periode Semester 2 Belum Ada</span>
+                <p class="er-text-muted" style="margin: 0.5rem 0 0;">
+                    Kenaikan kelas hanya bisa diproses setelah periode kedua (<strong>Semester 2</strong>) ditambahkan pada tahun ajaran ini dan rapornya difinalisasi.
+                </p>
+            </div>
+        @endif
 
         @if(count($rows) > 0)
             <div class="er-table-wrap">
@@ -31,6 +70,7 @@
                             <th style="width: 3.5rem;">#</th>
                             <th>No. Induk</th>
                             <th>Nama Santri</th>
+                            <th style="width: 10rem;">Rapor Semester 2</th>
                             <th style="width: 14rem;">Keputusan</th>
                         </tr>
                     </thead>
@@ -40,6 +80,13 @@
                                 <td class="er-text-muted">{{ $i + 1 }}</td>
                                 <td class="er-mono">{{ $row['no_induk'] }}</td>
                                 <td><strong>{{ $row['nama'] }}</strong></td>
+                                <td>
+                                    @if($row['s2_final'] ?? false)
+                                        <span class="er-badge er-badge-success">Final</span>
+                                    @else
+                                        <span class="er-badge er-badge-warning">Belum Final</span>
+                                    @endif
+                                </td>
                                 <td>
                                     <select wire:model="rows.{{ $i }}.keputusan" class="er-select">
                                         <option value="naik">Naik Kelas</option>
