@@ -37,9 +37,9 @@ class ListSantris extends ListRecords
                         $tmpPath = tempnam(sys_get_temp_dir(), 'tpl_') . '.xlsx';
                         $writer = new XlsxWriter();
                         $writer->openToFile($tmpPath);
-                        $writer->addRow(SpreadsheetCellHelper::toSafeRow(['no_induk', 'nama', 'jenis_kelamin', 'tanggal_lahir']));
-                        $writer->addRow(SpreadsheetCellHelper::toSafeRow(['2026001', 'Ahmad Fauzi', 'L', '2012-05-14']));
-                        $writer->addRow(SpreadsheetCellHelper::toSafeRow(['2026002', 'Siti Aminah', 'P', '2013-02-20']));
+                        $writer->addRow(SpreadsheetCellHelper::toSafeRow(['no_induk', 'nama', 'jenis_kelamin', 'tanggal_lahir', 'kelas']));
+                        $writer->addRow(SpreadsheetCellHelper::toSafeRow(['2026001', 'Ahmad Fauzi', 'L', '2012-05-14', '1 MDW']));
+                        $writer->addRow(SpreadsheetCellHelper::toSafeRow(['2026002', 'Siti Aminah', 'P', '2013-02-20', '2 MDW']));
                         $writer->close();
 
                         readfile($tmpPath);
@@ -54,7 +54,7 @@ class ListSantris extends ListRecords
                 ->color('info')
                 ->form([
                     Select::make('kelas_id')
-                        ->label('Masukkan ke Kelas (Opsional)')
+                        ->label('Kelas Default (Opsional)')
                         ->options(fn () => Kelas::with('tahunAjaran')
                             ->orderByDesc('tahun_ajaran_id')
                             ->orderBy('nama')
@@ -62,10 +62,10 @@ class ListSantris extends ListRecords
                             ->mapWithKeys(fn ($k) => [$k->id => "{$k->tahunAjaran->nama} · {$k->nama}"]))
                         ->searchable()
                         ->preload()
-                        ->helperText('Jika dipilih, santri baru otomatis dimasukkan ke kelas tersebut.'),
+                        ->helperText('Dipakai jika kolom kelas di Excel kosong.'),
                     FileUpload::make('file')
                         ->label('File Excel (.xlsx) atau CSV (.csv)')
-                        ->helperText('Urutan kolom: no_induk, nama, jenis_kelamin (L/P), tanggal_lahir (YYYY-MM-DD opsional). Baris pertama header.')
+                        ->helperText('Urutan kolom: no_induk, nama, jenis_kelamin (L/P), tanggal_lahir (YYYY-MM-DD opsional), kelas (contoh: 1 MDW). Baris pertama header.')
                         ->acceptedFileTypes([
                             'text/csv',
                             'text/plain',
@@ -86,9 +86,20 @@ class ListSantris extends ListRecords
                     $imported = 0;
                     $skipped = 0;
                     $skippedOtherClass = 0;
+                    $kelasNotFound = 0;
                     $rowIndex = 0;
 
-                    DB::transaction(function () use ($reader, $targetKelas, &$imported, &$skipped, &$skippedOtherClass, &$rowIndex): void {
+                    $defaultTaId = $targetKelas?->tahun_ajaran_id
+                        ?? \App\Models\Periode::aktif()?->tahun_ajaran_id
+                        ?? \App\Models\TahunAjaran::orderByDesc('id')->value('id');
+
+                    $kelasByName = $defaultTaId
+                        ? Kelas::where('tahun_ajaran_id', $defaultTaId)
+                            ->get()
+                            ->keyBy(fn (Kelas $k) => strtolower(trim($k->nama)))
+                        : collect();
+
+                    DB::transaction(function () use ($reader, $targetKelas, $kelasByName, &$imported, &$skipped, &$skippedOtherClass, &$kelasNotFound, &$rowIndex): void {
                         foreach ($reader->getSheetIterator() as $sheet) {
                             foreach ($sheet->getRowIterator() as $row) {
                                 $rowIndex++;
@@ -100,6 +111,7 @@ class ListSantris extends ListRecords
                                 $nama = trim((string) ($cells[1] ?? ''));
                                 $jk = strtoupper(trim((string) ($cells[2] ?? '')));
                                 $tgl = $cells[3] ?? null;
+                                $kelasNama = trim((string) ($cells[4] ?? ''));
 
                                 if ($noInduk === '' || $nama === '' || ! in_array($jk, ['L', 'P'], true)) {
                                     $skipped++;
@@ -114,6 +126,16 @@ class ListSantris extends ListRecords
                                     $tglValue = $parsed ? date('Y-m-d', $parsed) : null;
                                 }
 
+                                $rowTargetKelas = $targetKelas;
+                                if ($kelasNama !== '') {
+                                    $matched = $kelasByName->get(strtolower($kelasNama));
+                                    if ($matched) {
+                                        $rowTargetKelas = $matched;
+                                    } else {
+                                        $kelasNotFound++;
+                                    }
+                                }
+
                                 $santri = Santri::where('no_induk', $noInduk)->first();
                                 if (! $santri) {
                                     $santri = Santri::create([
@@ -125,19 +147,19 @@ class ListSantris extends ListRecords
                                     ]);
                                 }
 
-                                if ($targetKelas) {
+                                if ($rowTargetKelas) {
                                     $existingInTa = AnggotaKelas::where('santri_id', $santri->id)
-                                        ->whereHas('kelas', fn ($q) => $q->where('tahun_ajaran_id', $targetKelas->tahun_ajaran_id))
+                                        ->whereHas('kelas', fn ($q) => $q->where('tahun_ajaran_id', $rowTargetKelas->tahun_ajaran_id))
                                         ->first();
 
                                     if ($existingInTa) {
-                                        if ($existingInTa->kelas_id !== $targetKelas->id) {
+                                        if ($existingInTa->kelas_id !== $rowTargetKelas->id) {
                                             $skippedOtherClass++;
                                             continue;
                                         }
                                     } else {
                                         AnggotaKelas::create([
-                                            'kelas_id' => $targetKelas->id,
+                                            'kelas_id' => $rowTargetKelas->id,
                                             'santri_id' => $santri->id,
                                         ]);
                                     }
@@ -155,6 +177,9 @@ class ListSantris extends ListRecords
                     $msg = "Impor selesai: {$imported} santri diproses, {$skipped} baris dilewati.";
                     if ($skippedOtherClass > 0) {
                         $msg .= " {$skippedOtherClass} santri sudah di kelas lain dan tidak dipindahkan.";
+                    }
+                    if ($kelasNotFound > 0) {
+                        $msg .= " {$kelasNotFound} baris memiliki nama kelas tidak ditemukan.";
                     }
 
                     Notification::make()

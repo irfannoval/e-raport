@@ -120,6 +120,30 @@ class AccessControlStage2Test extends TestCase
         $this->assertDatabaseHas('anggota_kelas', ['kelas_id' => $f['kelasA']->id, 'santri_id' => $newSantri->id]);
     }
 
+    public function test_import_excel_with_kelas_column_imports_matching_and_skips_other_class(): void
+    {
+        $f = $this->fixture();
+        $this->actingAs($f['userWaliA']);
+
+        $csv = "no_induk,nama,jenis_kelamin,tanggal_lahir,kelas\n"
+            . "OK01,Santri Kelas A,L,2012-03-03,1 MDW\n"
+            . "NO01,Santri Kelas Lain,P,2012-04-04,2 MDW\n";
+
+        $file = UploadedFile::fake()->createWithContent('santri-kelas.csv', $csv);
+
+        Livewire::test(KelolaSantriKelasPage::class)
+            ->set('kelasId', $f['kelasA']->id)
+            ->set('importFile', $file)
+            ->call('imporExcel');
+
+        $ok = Santri::where('no_induk', 'OK01')->first();
+        $this->assertNotNull($ok);
+        $this->assertDatabaseHas('anggota_kelas', ['kelas_id' => $f['kelasA']->id, 'santri_id' => $ok->id]);
+
+        // Wali A must NOT import a row whose kelas column specifies another class (2 MDW)
+        $this->assertDatabaseMissing('santri', ['no_induk' => 'NO01']);
+    }
+
     public function test_admin_has_full_access_to_santri_anggota_kelas_and_promotion(): void
     {
         $f = $this->fixture();

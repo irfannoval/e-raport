@@ -241,13 +241,15 @@ class KelolaSantriKelasPage extends Page
 
     public function downloadTemplate(): StreamedResponse
     {
-        return response()->streamDownload(function (): void {
+        $defaultKelas = $this->selectedKelas?->nama ?? '1 MDW';
+
+        return response()->streamDownload(function () use ($defaultKelas): void {
             $tmpPath = tempnam(sys_get_temp_dir(), 'tpl_') . '.xlsx';
             $writer = new XlsxWriter();
             $writer->openToFile($tmpPath);
-            $writer->addRow(SpreadsheetCellHelper::toSafeRow(['no_induk', 'nama', 'jenis_kelamin', 'tanggal_lahir']));
-            $writer->addRow(SpreadsheetCellHelper::toSafeRow(['2026001', 'Ahmad Fauzi', 'L', '2012-05-14']));
-            $writer->addRow(SpreadsheetCellHelper::toSafeRow(['2026002', 'Siti Aminah', 'P', '2013-02-20']));
+            $writer->addRow(SpreadsheetCellHelper::toSafeRow(['no_induk', 'nama', 'jenis_kelamin', 'tanggal_lahir', 'kelas']));
+            $writer->addRow(SpreadsheetCellHelper::toSafeRow(['2026001', 'Ahmad Fauzi', 'L', '2012-05-14', $defaultKelas]));
+            $writer->addRow(SpreadsheetCellHelper::toSafeRow(['2026002', 'Siti Aminah', 'P', '2013-02-20', $defaultKelas]));
             $writer->close();
 
             readfile($tmpPath);
@@ -295,9 +297,15 @@ class KelolaSantriKelasPage extends Page
                         $nama = trim((string) ($cells[1] ?? ''));
                         $jk = strtoupper(trim((string) ($cells[2] ?? '')));
                         $tgl = $cells[3] ?? null;
+                        $kelasNama = trim((string) ($cells[4] ?? ''));
 
                         if ($noInduk === '' || $nama === '' || ! in_array($jk, ['L', 'P'], true)) {
                             $skipped++;
+                            continue;
+                        }
+
+                        if ($kelasNama !== '' && strtolower($kelasNama) !== strtolower(trim($kelas->nama))) {
+                            $skippedOtherClass++;
                             continue;
                         }
 

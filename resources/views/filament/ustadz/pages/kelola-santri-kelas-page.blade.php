@@ -79,7 +79,7 @@
                 <div class="er-card-header" style="margin-bottom: 0;">
                     <div>
                         <h3 class="er-card-title">Impor Santri dari Excel / CSV</h3>
-                        <p class="er-card-subtitle">Kolom: <code>no_induk</code>, <code>nama</code>, <code>jenis_kelamin</code> (L/P), <code>tanggal_lahir</code> (YYYY-MM-DD opsional). Santri yang sudah terdaftar di kelas lain tidak akan ditimpa atau ditarik.</p>
+                        <p class="er-card-subtitle">Kolom: <code>no_induk</code>, <code>nama</code>, <code>jenis_kelamin</code> (L/P), <code>tanggal_lahir</code> (YYYY-MM-DD opsional), <code>kelas</code> (otomatis terisi <strong>{{ $this->selectedKelas->nama }}</strong>). Santri dari kelas lain tidak akan ditimpa atau ditarik.</p>
                     </div>
                     <x-filament::button type="button" color="gray" wire:click="downloadTemplate" icon="heroicon-o-arrow-down-tray" size="sm">
                         Unduh Template Excel
